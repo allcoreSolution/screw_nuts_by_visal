@@ -7,6 +7,21 @@ import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_pack.dart';
 
+/// Event emitted when a 3-screw toolbox lid seals shut and launches 3 stars.
+class BoxCompleteEvent {
+  final int sequence;
+  final int slotIndex;
+  final ScrewColor color;
+  final int targetPercent;
+
+  const BoxCompleteEvent({
+    required this.sequence,
+    required this.slotIndex,
+    required this.color,
+    required this.targetPercent,
+  });
+}
+
 /// Central game state, 2D physics simulation, booster engine, and persistence store.
 class GameStore extends ChangeNotifier {
   static const String _kLevel = 'osn_level';
@@ -79,6 +94,16 @@ class GameStore extends ChangeNotifier {
   int hammerAnimSequence = 0;
   List<ScrewColor?>? sweepingHolesSnapshot;
   int broomAnimSequence = 0;
+  final List<BoxCompleteEvent> pendingBoxStarEvents = [];
+  int boxCompleteSequence = 0;
+
+  /// Returns and clears queued box-completion star burst events for the UI overlay.
+  List<BoxCompleteEvent> consumeBoxStarEvents() {
+    if (pendingBoxStarEvents.isEmpty) return const [];
+    final copy = List<BoxCompleteEvent>.from(pendingBoxStarEvents);
+    pendingBoxStarEvents.clear();
+    return copy;
+  }
 
   // Booster Targeting & Level Status
   BoosterType? activeBoosterMode; // e.g., BoosterType.hammer
@@ -203,6 +228,7 @@ class GameStore extends ChangeNotifier {
     pendingSmashPlateId = null;
     hammerTargetBoardPos = null;
     sweepingHolesSnapshot = null;
+    pendingBoxStarEvents.clear();
     lastStars = 0;
     lastTierBonus = 0;
     lastLevelClearedTier = false;
@@ -311,6 +337,7 @@ class GameStore extends ChangeNotifier {
       box.filledCount = 0;
       box.isCompleting = false;
       box.completionProgress = 0.0;
+      box.starBurstFired = false;
       if (nextColor == null) return;
 
       final pre = _preClearedPerColor[nextColor] ?? 0;
@@ -472,6 +499,7 @@ class GameStore extends ChangeNotifier {
       if (targetBox.filledCount >= 3) {
         targetBox.isCompleting = true;
         targetBox.completionProgress = 0.0;
+        targetBox.starBurstFired = false;
       }
 
       _collectedScrewsCount++;
@@ -631,12 +659,30 @@ class GameStore extends ChangeNotifier {
       changed = true;
     }
 
-    // 5. Advance Toolbox completion animations & auto-pull from waiting holes
+    // 5. Advance Toolbox lid-cover & star-launch animations, then auto-pull from waiting holes
     for (final box in toolboxes) {
       if (box.isCompleting) {
-        box.completionProgress += clampedDt * 2.4;
-        if (box.completionProgress >= 1.0) {
+        box.completionProgress += clampedDt * 1.45;
+        // At 0.42 the 3D lid snaps shut -> play seal SFX & launch 3 golden stars to the Star Badge!
+        if (!box.starBurstFired && box.completionProgress >= 0.42) {
+          box.starBurstFired = true;
           SoundService.instance.playBoxComplete();
+          final completedColor = box.color ?? ScrewColor.values.first;
+          boxCompleteSequence++;
+          pendingBoxStarEvents.add(
+            BoxCompleteEvent(
+              sequence: boxCompleteSequence,
+              slotIndex: box.index,
+              color: completedColor,
+              targetPercent: progressPercent,
+            ),
+          );
+        }
+        if (box.completionProgress >= 1.0) {
+          if (!box.starBurstFired) {
+            box.starBurstFired = true;
+            SoundService.instance.playBoxComplete();
+          }
           _assignNextColorToBox(box);
           _autoPullWaitingScrews();
           _checkWinCondition();
@@ -691,6 +737,7 @@ class GameStore extends ChangeNotifier {
             if (box.filledCount >= 3) {
               box.isCompleting = true;
               box.completionProgress = 0.0;
+              box.starBurstFired = false;
             }
             movedAny = true;
             break;

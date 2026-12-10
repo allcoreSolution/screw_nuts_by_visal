@@ -659,6 +659,7 @@ class ToolboxSlot {
   int filledCount;
   bool isCompleting;
   double completionProgress; // 0..1 animation when full
+  bool starBurstFired; // true once lid seals & 3 stars launch
 
   ToolboxSlot({
     required this.index,
@@ -667,6 +668,7 @@ class ToolboxSlot {
     this.filledCount = 0,
     this.isCompleting = false,
     this.completionProgress = 0.0,
+    this.starBurstFired = false,
   });
 
   bool get canAcceptScrew =>

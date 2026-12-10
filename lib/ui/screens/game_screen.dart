@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import '../../state/game_store.dart';
 import '../../theme/app_theme.dart';
 import '../dialogs/booster_modal.dart';
 import '../dialogs/game_dialogs.dart';
+import '../widgets/box_celebration_overlay.dart';
 import '../widgets/broom_sweep_overlay.dart';
 import '../widgets/cartoon_icons.dart';
 import '../widgets/drill_hole_overlay.dart';
@@ -30,11 +32,14 @@ class _GameScreenState extends State<GameScreen>
   late final AnimationController _drillController;
   late final AnimationController _hammerController;
   late final AnimationController _broomController;
+  late final AnimationController _winCelebrationController;
   Duration _lastTick = Duration.zero;
   LevelStatus _lastHandledStatus = LevelStatus.playing;
   int _lastDrillSeq = 0;
   int _lastHammerSeq = 0;
   int _lastBroomSeq = 0;
+  int _lastBoxCompleteSeq = 0;
+  int _lastLevelForStarReset = -1;
   bool _drillHapticHit1 = false;
   bool _drillHapticHit2 = false;
   bool _drillHapticPop = false;
@@ -43,11 +48,22 @@ class _GameScreenState extends State<GameScreen>
   bool _broomHaptic2 = false;
   bool _broomHaptic3 = false;
 
+  // Box lid -> 3 flying stars -> Star Progress Badge -> 100% Win Celebration state
+  final List<StarBurstFlight> _starFlights = [];
+  double _displayedStarFill = 0.0;
+  double _targetStarFill = 0.0;
+  double _starBadgePulse = 0.0;
+  bool _showWinCelebration = false;
+  bool _winDialogShownForCurrentWin = false;
+  Offset _winBadgeCenter = const Offset(340, 48);
+
   final GlobalKey _stackKey = GlobalKey();
   final GlobalKey _drillButtonKey = GlobalKey();
   final GlobalKey _hammerButtonKey = GlobalKey();
   final GlobalKey _broomButtonKey = GlobalKey();
   final GlobalKey _boardCanvasKey = GlobalKey();
+  final GlobalKey _starBadgeKey = GlobalKey();
+  final Map<int, GlobalKey> _toolboxKeys = {};
   final Map<int, GlobalKey> _waitingHoleKeys = {};
   Offset? _drillStartPos;
   Offset? _drillTargetPos;
@@ -63,6 +79,10 @@ class _GameScreenState extends State<GameScreen>
     _lastDrillSeq = widget.store.drillAnimSequence;
     _lastHammerSeq = widget.store.hammerAnimSequence;
     _lastBroomSeq = widget.store.broomAnimSequence;
+    _lastBoxCompleteSeq = widget.store.boxCompleteSequence;
+    _lastLevelForStarReset = widget.store.currentLevel;
+    _displayedStarFill = widget.store.progressPercent / 100.0;
+    _targetStarFill = _displayedStarFill;
     _drillController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1700),
@@ -81,9 +101,107 @@ class _GameScreenState extends State<GameScreen>
     )
       ..addListener(_onBroomAnimTick)
       ..addStatusListener(_onBroomAnimStatus);
+    _winCelebrationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1550),
+    )..addStatusListener(_onWinCelebrationStatus);
     widget.store.addListener(_onStoreChanged);
     WidgetsBinding.instance.addObserver(this);
     _ticker = createTicker(_onTick)..start();
+  }
+
+  void _onWinCelebrationStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      _finishWinCelebrationAndShowDialog();
+    }
+  }
+
+  void _finishWinCelebrationAndShowDialog() {
+    if (!mounted || _winDialogShownForCurrentWin) return;
+    if (widget.store.status != LevelStatus.won) {
+      if (_showWinCelebration) {
+        setState(() => _showWinCelebration = false);
+      }
+      return;
+    }
+    _winDialogShownForCurrentWin = true;
+    _winCelebrationController.stop();
+    setState(() => _showWinCelebration = false);
+    LevelWinDialog.show(context, widget.store);
+  }
+
+  void _startWinCelebration() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.store.status != LevelStatus.won) return;
+      final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+      Offset badgeCenter = const Offset(340, 48);
+      if (stackBox != null && stackBox.hasSize) {
+        badgeCenter = Offset(stackBox.size.width - 38, 42);
+        final badgeBox = _starBadgeKey.currentContext?.findRenderObject() as RenderBox?;
+        if (badgeBox != null && badgeBox.hasSize) {
+          badgeCenter = stackBox.globalToLocal(
+            badgeBox.localToGlobal(badgeBox.size.center(Offset.zero)),
+          );
+        }
+      }
+      if (SoundService.instance.hapticsEnabled && !SoundService.instance.testSilentMode) {
+        HapticFeedback.mediumImpact();
+      }
+      setState(() {
+        _winBadgeCenter = badgeCenter;
+        _targetStarFill = 1.0;
+        _starBadgePulse = 1.0;
+        _showWinCelebration = true;
+      });
+      _winCelebrationController.forward(from: 0.0);
+    });
+  }
+
+  void _launchStarBurstForEvent(BoxCompleteEvent event) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+      if (stackBox == null || !stackBox.hasSize) {
+        setState(() {
+          _targetStarFill = math.max(_targetStarFill, event.targetPercent / 100.0);
+          _starBadgePulse = 1.0;
+        });
+        return;
+      }
+
+      Offset centerInStack(GlobalKey? key, Offset fallback) {
+        if (key == null) return fallback;
+        final box = key.currentContext?.findRenderObject() as RenderBox?;
+        if (box == null || !box.hasSize) return fallback;
+        return stackBox.globalToLocal(box.localToGlobal(box.size.center(Offset.zero)));
+      }
+
+      final s = stackBox.size;
+      final slotFallbackX = s.width * (0.14 + event.slotIndex * 0.24);
+      final start = centerInStack(
+        _toolboxKeys[event.slotIndex],
+        Offset(slotFallbackX, s.height * 0.16),
+      );
+      final target = centerInStack(
+        _starBadgeKey,
+        Offset(s.width - 38, 42),
+      );
+
+      if (SoundService.instance.hapticsEnabled && !SoundService.instance.testSilentMode) {
+        HapticFeedback.lightImpact();
+      }
+
+      setState(() {
+        _starFlights.add(
+          StarBurstFlight(
+            id: event.sequence,
+            startPos: start,
+            targetPos: target,
+            targetPercent: event.targetPercent,
+          ),
+        );
+      });
+    });
   }
 
   void _onBroomAnimTick() {
@@ -305,9 +423,86 @@ class _GameScreenState extends State<GameScreen>
     final dt = (elapsed - _lastTick).inMicroseconds / 1e6;
     _lastTick = elapsed;
     widget.store.tick(dt);
+
+    // Advance active 3-star box-completion flights and smooth Star Badge fill/pulse
+    final clampedDt = dt.clamp(0.001, 0.05);
+    bool starUiDirty = false;
+
+    if (_starFlights.isNotEmpty) {
+      for (int f = _starFlights.length - 1; f >= 0; f--) {
+        final flight = _starFlights[f];
+        flight.elapsed += clampedDt;
+        for (int i = 0; i < 3; i++) {
+          if (!flight.landed[i] && flight.starProgress(i) >= 1.0) {
+            flight.landed[i] = true;
+            _starBadgePulse = 1.0;
+            final goalFill = (flight.targetPercent / 100.0).clamp(0.0, 1.0);
+            final stepFill = _targetStarFill + (goalFill - _targetStarFill) * ((i + 1) / 3.0);
+            _targetStarFill = math.max(_targetStarFill, i == 2 ? goalFill : stepFill);
+            SoundService.instance.playPop();
+            if (SoundService.instance.hapticsEnabled && !SoundService.instance.testSilentMode) {
+              HapticFeedback.selectionClick();
+            }
+          }
+        }
+        if (flight.isFinished) {
+          _starFlights.removeAt(f);
+        }
+      }
+      starUiDirty = true;
+    }
+
+    if (_starBadgePulse > 0) {
+      _starBadgePulse = (_starBadgePulse - clampedDt * 3.4).clamp(0.0, 1.0);
+      starUiDirty = true;
+    }
+
+    final fillDiff = _targetStarFill - _displayedStarFill;
+    if (fillDiff.abs() > 0.002) {
+      _displayedStarFill += fillDiff * (clampedDt * 6.5).clamp(0.0, 1.0);
+      starUiDirty = true;
+    } else if (_displayedStarFill != _targetStarFill) {
+      _displayedStarFill = _targetStarFill;
+      starUiDirty = true;
+    }
+
+    if (starUiDirty && mounted) {
+      setState(() {});
+    }
   }
 
   void _onStoreChanged() {
+    // Detect level load or restart to reset star animations cleanly
+    final storePct = widget.store.progressPercent;
+    if (widget.store.currentLevel != _lastLevelForStarReset ||
+        (widget.store.status == LevelStatus.playing &&
+            storePct == 0 &&
+            (_displayedStarFill > 0.02 || _starFlights.isNotEmpty || _showWinCelebration))) {
+      _lastLevelForStarReset = widget.store.currentLevel;
+      _starFlights.clear();
+      _displayedStarFill = storePct / 100.0;
+      _targetStarFill = _displayedStarFill;
+      _starBadgePulse = 0.0;
+      _showWinCelebration = false;
+      _winDialogShownForCurrentWin = false;
+      _winCelebrationController.stop();
+      _winCelebrationController.reset();
+    } else {
+      // Keep target fill synced when no box is currently sealing or flying stars
+      final hasPendingBoxFlight =
+          _starFlights.isNotEmpty || widget.store.toolboxes.any((b) => b.isCompleting);
+      if (!hasPendingBoxFlight) {
+        _targetStarFill = storePct / 100.0;
+      }
+    }
+
+    if (widget.store.boxCompleteSequence != _lastBoxCompleteSeq) {
+      _lastBoxCompleteSeq = widget.store.boxCompleteSequence;
+      for (final ev in widget.store.consumeBoxStarEvents()) {
+        _launchStarBurstForEvent(ev);
+      }
+    }
+
     if (widget.store.drillAnimSequence != _lastDrillSeq) {
       _lastDrillSeq = widget.store.drillAnimSequence;
       final holeIdx = widget.store.drillingHoleIndex;
@@ -335,9 +530,8 @@ class _GameScreenState extends State<GameScreen>
     if (status != _lastHandledStatus) {
       _lastHandledStatus = status;
       if (status == LevelStatus.won) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) LevelWinDialog.show(context, widget.store);
-        });
+        _winDialogShownForCurrentWin = false;
+        _startWinCelebration();
       } else if (status == LevelStatus.lost) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) LevelFailedDialog.show(context, widget.store);
@@ -355,6 +549,7 @@ class _GameScreenState extends State<GameScreen>
       _hammerImpactCommitted = true;
       widget.store.commitPendingHammerSmash(notify: false);
     }
+    _winCelebrationController.dispose();
     _broomController.dispose();
     _hammerController.dispose();
     _drillController.dispose();
@@ -362,6 +557,7 @@ class _GameScreenState extends State<GameScreen>
     widget.store.removeListener(_onStoreChanged);
     widget.store.drillingHoleIndex = null;
     widget.store.sweepingHolesSnapshot = null;
+    widget.store.pendingBoxStarEvents.clear();
     super.dispose();
   }
 
@@ -453,6 +649,28 @@ class _GameScreenState extends State<GameScreen>
                     holeCount: widget.store.waitingHoles.length,
                   ),
                 ),
+              if (_starFlights.isNotEmpty)
+                Positioned.fill(
+                  child: FlyingStarsOverlay(
+                    key: const Key('flying_stars_overlay'),
+                    flights: _starFlights,
+                  ),
+                ),
+              if (_showWinCelebration)
+                Positioned.fill(
+                  child: LevelCompleteCelebrationOverlay(
+                    key: const Key('level_complete_celebration_overlay'),
+                    progress: _winCelebrationController,
+                    badgeCenter: _winBadgeCenter,
+                    levelNumber: widget.store.currentLevel,
+                    starsEarned: widget.store.lastStars.clamp(1, 3),
+                    onTapSkip: () {
+                      if (_winCelebrationController.value >= 0.35) {
+                        _finishWinCelebrationAndShowDialog();
+                      }
+                    },
+                  ),
+                ),
             ],
           ),
         );
@@ -461,7 +679,7 @@ class _GameScreenState extends State<GameScreen>
   }
 
   Widget _buildTopBar(BuildContext context) {
-    final pct = widget.store.progressPercent;
+    final displayPct = (_displayedStarFill * 100.0).round().clamp(0, 100);
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
       child: Row(
@@ -593,35 +811,15 @@ class _GameScreenState extends State<GameScreen>
           ),
           const SizedBox(width: 10),
 
-          // Progress Star Badge (0% -> 100%)
-          SizedBox(
-            width: 48,
-            height: 48,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Icon(
-                  Icons.star_rounded,
-                  size: 48,
-                  color: AppTheme.outlineDark,
-                ),
-                Icon(
-                  Icons.star_rounded,
-                  size: 42,
-                  color: pct >= 100
-                      ? AppTheme.coinGold
-                      : Color.lerp(
-                          const Color(0xFF9EA4AE),
-                          AppTheme.coinGold,
-                          pct / 100.0,
-                        ),
-                ),
-                OutlinedGameText(
-                  '$pct%',
-                  fontSize: 12,
-                  strokeWidth: 2.6,
-                ),
-              ],
+          // Progress Star Badge (0% -> 100% bottom-to-top golden fill + star landing bounce)
+          KeyedSubtree(
+            key: _starBadgeKey,
+            child: StarProgressBadge(
+              key: const Key('star_progress_badge'),
+              displayPercent: displayPct,
+              fillFraction: _displayedStarFill,
+              landingPulse: _starBadgePulse,
+              isFull: displayPct >= 100 || widget.store.status == LevelStatus.won,
             ),
           ),
         ],
@@ -733,47 +931,81 @@ class _GameScreenState extends State<GameScreen>
       );
     }
 
-    final scaleAnim = slot.isCompleting
-        ? (1.0 - (slot.completionProgress * 0.25))
-        : 1.0;
+    final slotKey = _toolboxKeys.putIfAbsent(slot.index, () => GlobalKey());
+    final p = slot.completionProgress.clamp(0.0, 1.0);
+    double scaleAnim = 1.0;
+    double opacityAnim = 1.0;
+    if (slot.isCompleting) {
+      if (p >= 0.36 && p <= 0.62) {
+        // Tactile lid-seal pop right as the 3D cover closes shut
+        final sealT = ((p - 0.36) / 0.26).clamp(0.0, 1.0);
+        scaleAnim = 1.0 + math.sin(sealT * math.pi) * 0.07;
+      } else if (p > 0.72) {
+        // Smooth exit shrink & fade as the completed box clears for the next color
+        final exitT = ((p - 0.72) / 0.28).clamp(0.0, 1.0);
+        scaleAnim = 1.0 - exitT * 0.32;
+        opacityAnim = (1.0 - ((p - 0.78) / 0.22).clamp(0.0, 1.0)).clamp(0.0, 1.0);
+      }
+    }
 
-    return Transform.scale(
-      scale: scaleAnim,
-      child: AspectRatio(
-        aspectRatio: 1.08,
-        child: Container(
-          padding: const EdgeInsets.all(5.5),
-          decoration: BoxDecoration(
-            color: color.fill,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: color.darkRim, width: 2.4),
-            boxShadow: [
-              BoxShadow(
-                color: color.darkRim.withValues(alpha: 0.45),
-                offset: const Offset(0, 3.5),
-              ),
-            ],
-          ),
-          child: Container(
-            decoration: BoxDecoration(
-              color: const Color(0xFFECEFF3),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+    return KeyedSubtree(
+      key: slotKey,
+      child: Opacity(
+        opacity: opacityAnim,
+        child: Transform.scale(
+          scale: scaleAnim,
+          child: AspectRatio(
+            aspectRatio: 1.08,
+            child: Stack(
+              clipBehavior: Clip.none,
               children: [
-                // Top center hole (slot 0)
-                _buildToolboxHole(color, filled: slot.filledCount >= 1),
-                const SizedBox(height: 5),
-                // Bottom two holes (slots 1 & 2)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _buildToolboxHole(color, filled: slot.filledCount >= 2),
-                    const SizedBox(width: 9),
-                    _buildToolboxHole(color, filled: slot.filledCount >= 3),
-                  ],
+                Positioned.fill(
+                  child: Container(
+                    padding: const EdgeInsets.all(5.5),
+                    decoration: BoxDecoration(
+                      color: color.fill,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: color.darkRim, width: 2.4),
+                      boxShadow: [
+                        BoxShadow(
+                          color: color.darkRim.withValues(alpha: 0.45),
+                          offset: const Offset(0, 3.5),
+                        ),
+                      ],
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECEFF3),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          // Top center hole (slot 0)
+                          _buildToolboxHole(color, filled: slot.filledCount >= 1),
+                          const SizedBox(height: 5),
+                          // Bottom two holes (slots 1 & 2)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              _buildToolboxHole(color, filled: slot.filledCount >= 2),
+                              const SizedBox(width: 9),
+                              _buildToolboxHole(color, filled: slot.filledCount >= 3),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
+                if (slot.isCompleting)
+                  Positioned.fill(
+                    child: ToolboxLidCover(
+                      key: Key('toolbox_lid_${slot.index}'),
+                      color: color,
+                      progress: p,
+                    ),
+                  ),
               ],
             ),
           ),
