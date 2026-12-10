@@ -1,0 +1,1162 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import '../../models/game_models.dart';
+import '../../services/sound_service.dart';
+import '../../state/game_store.dart';
+import '../../theme/app_theme.dart';
+import '../dialogs/booster_modal.dart';
+import '../dialogs/game_dialogs.dart';
+import '../widgets/broom_sweep_overlay.dart';
+import '../widgets/cartoon_icons.dart';
+import '../widgets/drill_hole_overlay.dart';
+import '../widgets/hammer_smash_overlay.dart';
+import '../widgets/puzzle_board_canvas.dart';
+import 'shop_screen.dart';
+
+/// Core Gameplay Screen matching Reference Screenshots 2, 3, 4 & 6.
+class GameScreen extends StatefulWidget {
+  final GameStore store;
+
+  const GameScreen({super.key, required this.store});
+
+  @override
+  State<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends State<GameScreen>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
+  late final Ticker _ticker;
+  late final AnimationController _drillController;
+  late final AnimationController _hammerController;
+  late final AnimationController _broomController;
+  Duration _lastTick = Duration.zero;
+  LevelStatus _lastHandledStatus = LevelStatus.playing;
+  int _lastDrillSeq = 0;
+  int _lastHammerSeq = 0;
+  int _lastBroomSeq = 0;
+  bool _drillHapticHit1 = false;
+  bool _drillHapticHit2 = false;
+  bool _drillHapticPop = false;
+  bool _hammerImpactCommitted = false;
+  bool _broomHaptic1 = false;
+  bool _broomHaptic2 = false;
+  bool _broomHaptic3 = false;
+
+  final GlobalKey _stackKey = GlobalKey();
+  final GlobalKey _drillButtonKey = GlobalKey();
+  final GlobalKey _hammerButtonKey = GlobalKey();
+  final GlobalKey _broomButtonKey = GlobalKey();
+  final GlobalKey _boardCanvasKey = GlobalKey();
+  final Map<int, GlobalKey> _waitingHoleKeys = {};
+  Offset? _drillStartPos;
+  Offset? _drillTargetPos;
+  Offset? _hammerStartPos;
+  Offset? _hammerTargetPos;
+  Offset? _broomStartPos;
+  Offset? _broomRowLeftPos;
+  Offset? _broomRowRightPos;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastDrillSeq = widget.store.drillAnimSequence;
+    _lastHammerSeq = widget.store.hammerAnimSequence;
+    _lastBroomSeq = widget.store.broomAnimSequence;
+    _drillController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1700),
+    )
+      ..addListener(_onDrillAnimTick)
+      ..addStatusListener(_onDrillAnimStatus);
+    _hammerController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 950),
+    )
+      ..addListener(_onHammerAnimTick)
+      ..addStatusListener(_onHammerAnimStatus);
+    _broomController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2250),
+    )
+      ..addListener(_onBroomAnimTick)
+      ..addStatusListener(_onBroomAnimStatus);
+    widget.store.addListener(_onStoreChanged);
+    WidgetsBinding.instance.addObserver(this);
+    _ticker = createTicker(_onTick)..start();
+  }
+
+  void _onBroomAnimTick() {
+    if (!SoundService.instance.hapticsEnabled || SoundService.instance.testSilentMode) {
+      return;
+    }
+    final v = _broomController.value;
+    if (!_broomHaptic1 && v >= 0.14) {
+      _broomHaptic1 = true;
+      HapticFeedback.selectionClick();
+    } else if (!_broomHaptic2 && v >= 0.40) {
+      _broomHaptic2 = true;
+      HapticFeedback.selectionClick();
+    } else if (!_broomHaptic3 && v >= 0.66) {
+      _broomHaptic3 = true;
+      HapticFeedback.selectionClick();
+    }
+  }
+
+  void _onBroomAnimStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      if (mounted) {
+        setState(() {
+          _broomStartPos = null;
+          _broomRowLeftPos = null;
+          _broomRowRightPos = null;
+        });
+      }
+      widget.store.finishBroomAnimation();
+    }
+  }
+
+  void _startBroomOverlay() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        widget.store.sweepingHolesSnapshot = null;
+        return;
+      }
+      final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+      if (stackBox == null || !stackBox.hasSize) {
+        widget.store.finishBroomAnimation();
+        return;
+      }
+
+      Offset centerInStack(GlobalKey? key, Offset fallback) {
+        if (key == null) return fallback;
+        final box = key.currentContext?.findRenderObject() as RenderBox?;
+        if (box == null || !box.hasSize) return fallback;
+        return stackBox.globalToLocal(box.localToGlobal(box.size.center(Offset.zero)));
+      }
+
+      final s = stackBox.size;
+      final lastIdx = (widget.store.waitingHoles.length - 1).clamp(0, 6);
+      final start = centerInStack(
+        _broomButtonKey,
+        Offset(s.width * 0.80, s.height * 0.86),
+      );
+      final left = centerInStack(
+        _waitingHoleKeys[0],
+        Offset(s.width * 0.30, s.height * 0.25),
+      );
+      final right = centerInStack(
+        _waitingHoleKeys[lastIdx],
+        Offset(s.width * 0.70, s.height * 0.25),
+      );
+
+      _broomHaptic1 = false;
+      _broomHaptic2 = false;
+      _broomHaptic3 = false;
+      setState(() {
+        _broomStartPos = start;
+        _broomRowLeftPos = left;
+        _broomRowRightPos = right;
+      });
+      _broomController.forward(from: 0.0);
+    });
+  }
+
+  void _onHammerAnimTick() {
+    if (!_hammerImpactCommitted &&
+        _hammerController.value >= HammerSmashOverlay.impactT) {
+      _hammerImpactCommitted = true;
+      widget.store.commitPendingHammerSmash();
+    }
+  }
+
+  void _onHammerAnimStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      if (!_hammerImpactCommitted) {
+        _hammerImpactCommitted = true;
+        widget.store.commitPendingHammerSmash();
+      }
+      if (mounted) {
+        setState(() {
+          _hammerStartPos = null;
+          _hammerTargetPos = null;
+        });
+      }
+    }
+  }
+
+  void _startHammerOverlayForTarget(Offset boardHitPt) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        widget.store.commitPendingHammerSmash(notify: false);
+        return;
+      }
+      final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+      if (stackBox == null || !stackBox.hasSize) {
+        widget.store.commitPendingHammerSmash();
+        return;
+      }
+      final s = stackBox.size;
+
+      // Start position: center of Hammer booster button (or fallback bottom-center)
+      Offset start = Offset(s.width * 0.5, s.height * 0.86);
+      final btnBox = _hammerButtonKey.currentContext?.findRenderObject() as RenderBox?;
+      if (btnBox != null && btnBox.hasSize) {
+        start = stackBox.globalToLocal(btnBox.localToGlobal(btnBox.size.center(Offset.zero)));
+      }
+
+      // Target position: exact pixel coordinate of boardHitPt inside PuzzleBoardCanvas
+      Offset target = Offset(s.width * 0.5, s.height * 0.52);
+      final boardBox = _boardCanvasKey.currentContext?.findRenderObject() as RenderBox?;
+      if (boardBox != null && boardBox.hasSize) {
+        final localInBoard = PuzzleBoardCanvas.boardToCanvasLocal(boardHitPt, boardBox.size);
+        target = stackBox.globalToLocal(boardBox.localToGlobal(localInBoard));
+      }
+
+      _hammerImpactCommitted = false;
+      setState(() {
+        _hammerStartPos = start;
+        _hammerTargetPos = target;
+      });
+      _hammerController.forward(from: 0.0);
+    });
+  }
+
+  void _onDrillAnimTick() {
+    if (!SoundService.instance.hapticsEnabled || SoundService.instance.testSilentMode) {
+      return;
+    }
+    final v = _drillController.value;
+    if (!_drillHapticHit1 && v >= 0.16) {
+      _drillHapticHit1 = true;
+      HapticFeedback.selectionClick();
+    } else if (!_drillHapticHit2 && v >= 0.45) {
+      _drillHapticHit2 = true;
+      HapticFeedback.selectionClick();
+    } else if (!_drillHapticPop && v >= 0.75) {
+      _drillHapticPop = true;
+      HapticFeedback.lightImpact();
+    }
+  }
+
+  void _onDrillAnimStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      if (mounted) {
+        setState(() {
+          _drillStartPos = null;
+          _drillTargetPos = null;
+        });
+      }
+      widget.store.finishDrillAnimation();
+    }
+  }
+
+  void _startDrillOverlayForHole(int holeIndex) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+      if (stackBox == null || !stackBox.hasSize) {
+        widget.store.finishDrillAnimation();
+        return;
+      }
+
+      Offset centerInStack(GlobalKey key, Offset fallback) {
+        final box = key.currentContext?.findRenderObject() as RenderBox?;
+        if (box == null || !box.hasSize) return fallback;
+        final globalCenter = box.localToGlobal(box.size.center(Offset.zero));
+        return stackBox.globalToLocal(globalCenter);
+      }
+
+      final s = stackBox.size;
+      final start = centerInStack(
+        _drillButtonKey,
+        Offset(s.width * 0.2, s.height * 0.86),
+      );
+      final holeKey = _waitingHoleKeys[holeIndex];
+      final target = holeKey != null
+          ? centerInStack(holeKey, Offset(s.width * 0.72, s.height * 0.25))
+          : Offset(s.width * 0.72, s.height * 0.25);
+
+      _drillHapticHit1 = false;
+      _drillHapticHit2 = false;
+      _drillHapticPop = false;
+      setState(() {
+        _drillStartPos = start;
+        _drillTargetPos = target;
+      });
+      _drillController.forward(from: 0.0);
+    });
+  }
+
+  /// Freezes physics while the app is in the background (calls, home button).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final active = state == AppLifecycleState.resumed;
+    // Stay muted if another route covers this screen (TickerMode off).
+    _ticker.muted = !active || !TickerMode.valuesOf(context).enabled;
+    if (active) _lastTick = Duration.zero;
+  }
+
+  void _onTick(Duration elapsed) {
+    if (_lastTick == Duration.zero) {
+      _lastTick = elapsed;
+      return;
+    }
+    final dt = (elapsed - _lastTick).inMicroseconds / 1e6;
+    _lastTick = elapsed;
+    widget.store.tick(dt);
+  }
+
+  void _onStoreChanged() {
+    if (widget.store.drillAnimSequence != _lastDrillSeq) {
+      _lastDrillSeq = widget.store.drillAnimSequence;
+      final holeIdx = widget.store.drillingHoleIndex;
+      if (holeIdx != null) {
+        _startDrillOverlayForHole(holeIdx);
+      }
+    }
+
+    if (widget.store.hammerAnimSequence != _lastHammerSeq) {
+      _lastHammerSeq = widget.store.hammerAnimSequence;
+      final hitPos = widget.store.hammerTargetBoardPos;
+      if (hitPos != null) {
+        _startHammerOverlayForTarget(hitPos);
+      }
+    }
+
+    if (widget.store.broomAnimSequence != _lastBroomSeq) {
+      _lastBroomSeq = widget.store.broomAnimSequence;
+      if (widget.store.sweepingHolesSnapshot != null) {
+        _startBroomOverlay();
+      }
+    }
+
+    final status = widget.store.status;
+    if (status != _lastHandledStatus) {
+      _lastHandledStatus = status;
+      if (status == LevelStatus.won) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) LevelWinDialog.show(context, widget.store);
+        });
+      } else if (status == LevelStatus.lost) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) LevelFailedDialog.show(context, widget.store);
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    SoundService.instance.stopDrill();
+    SoundService.instance.stopBroom();
+    if (!_hammerImpactCommitted && widget.store.pendingSmashPlateId != null) {
+      _hammerImpactCommitted = true;
+      widget.store.commitPendingHammerSmash(notify: false);
+    }
+    _broomController.dispose();
+    _hammerController.dispose();
+    _drillController.dispose();
+    _ticker.dispose();
+    widget.store.removeListener(_onStoreChanged);
+    widget.store.drillingHoleIndex = null;
+    widget.store.sweepingHolesSnapshot = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.store,
+      builder: (context, _) {
+        final showDrillOverlay =
+            _drillStartPos != null && _drillTargetPos != null && _drillController.isAnimating;
+        final showHammerOverlay =
+            _hammerStartPos != null && _hammerTargetPos != null && _hammerController.isAnimating;
+        final showBroomOverlay = _broomStartPos != null &&
+            _broomRowLeftPos != null &&
+            _broomRowRightPos != null &&
+            _broomController.isAnimating;
+
+        return Scaffold(
+          backgroundColor: AppTheme.boardCreamBg,
+          body: Stack(
+            key: _stackKey,
+            children: [
+              SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    // 1. Top Navigation Header (Pause | LEVEL X | Shop Cart | Progress Star %)
+                    _buildTopBar(context),
+                    const SizedBox(height: 8),
+
+                    // 2. Top 4 Screw Toolboxes Row (2 Active Colored + 2 Yellow AD-Locked)
+                    _buildToolboxesRow(context),
+                    const SizedBox(height: 12),
+
+                    // 3. Waiting / Buffer Holes Row (5 grey holes, up to 7 via Drill)
+                    _buildWaitingHolesRow(),
+
+                    // Optional tier/boss mechanic hint pill (Master Keys / Legend Ice / Boss)
+                    if (widget.store.levelDef.mechanicHint != null)
+                      _buildMechanicHintPill(widget.store.levelDef),
+
+                    // 4. Center Layered Glass Physics & Screw Canvas
+                    Expanded(
+                      child: PuzzleBoardCanvas(
+                        key: _boardCanvasKey,
+                        store: widget.store,
+                      ),
+                    ),
+
+                    // 5. Bottom Boosters Bar OR Hammer Targeting Banner (Screenshot 6)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                      child: widget.store.activeBoosterMode == BoosterType.hammer
+                          ? _buildHammerTargetBanner()
+                          : _buildBoostersRow(context),
+                    ),
+
+                    // 6. Safe Bottom Ad Banner Strip
+                    _buildBannerAdStrip(context),
+                  ],
+                ),
+              ),
+              if (showDrillOverlay)
+                Positioned.fill(
+                  child: DrillHoleOverlay(
+                    key: const Key('drill_hole_overlay'),
+                    progress: _drillController,
+                    startPos: _drillStartPos!,
+                    targetPos: _drillTargetPos!,
+                  ),
+                ),
+              if (showHammerOverlay)
+                Positioned.fill(
+                  child: HammerSmashOverlay(
+                    key: const Key('hammer_smash_overlay'),
+                    progress: _hammerController,
+                    startPos: _hammerStartPos!,
+                    targetPos: _hammerTargetPos!,
+                  ),
+                ),
+              if (showBroomOverlay)
+                Positioned.fill(
+                  child: BroomSweepOverlay(
+                    key: const Key('broom_sweep_overlay'),
+                    progress: _broomController,
+                    startPos: _broomStartPos!,
+                    rowLeftPos: _broomRowLeftPos!,
+                    rowRightPos: _broomRowRightPos!,
+                    holeCount: widget.store.waitingHoles.length,
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildTopBar(BuildContext context) {
+    final pct = widget.store.progressPercent;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+      child: Row(
+        children: [
+          // Pause Button (||)
+          GestureDetector(
+            key: const Key('pause_button'),
+            onTap: () async {
+              SoundService.instance.playButtonTap();
+              SoundService.instance.stopDrill();
+              SoundService.instance.stopBroom();
+              _ticker.muted = true; // real pause: physics stops
+              await PauseSettingsDialog.show(context, widget.store);
+              if (!mounted) return;
+              _lastTick = Duration.zero;
+              _ticker.muted = false;
+            },
+            child: const SizedBox(
+              width: 40,
+              height: 40,
+              child: Center(
+                child: Icon(
+                  Icons.pause_rounded,
+                  size: 32,
+                  color: Color(0xFF474E59),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 24),
+
+          // Center LEVEL X + Tier Badge & Level Name
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OutlinedGameText(
+                  'LEVEL ${widget.store.currentLevel}',
+                  fontSize: 21,
+                  strokeWidth: 4.0,
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      key: Key('game_tier_badge_${widget.store.levelDef.tier.name}'),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            widget.store.levelDef.tier.topColor,
+                            widget.store.levelDef.tier.bottomColor,
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppTheme.outlineDark, width: 1.4),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            widget.store.levelDef.isBoss
+                                ? Icons.workspace_premium_rounded
+                                : widget.store.levelDef.tier.icon,
+                            size: 11,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            widget.store.levelDef.isBoss
+                                ? '${widget.store.levelDef.tier.label} BOSS'
+                                : widget.store.levelDef.tier.label,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        widget.store.levelDef.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF5A5248),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          // Shop Cart Button
+          GestureDetector(
+            key: const Key('shop_button'),
+            onTap: () {
+              SoundService.instance.playButtonTap();
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ShopScreen(store: widget.store),
+                ),
+              );
+            },
+            child: Container(
+              width: 42,
+              height: 40,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFE066),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.outlineDark, width: 2),
+              ),
+              child: const Icon(
+                Icons.shopping_cart_rounded,
+                color: Color(0xFFE53946),
+                size: 24,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+
+          // Progress Star Badge (0% -> 100%)
+          SizedBox(
+            width: 48,
+            height: 48,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(
+                  Icons.star_rounded,
+                  size: 48,
+                  color: AppTheme.outlineDark,
+                ),
+                Icon(
+                  Icons.star_rounded,
+                  size: 42,
+                  color: pct >= 100
+                      ? AppTheme.coinGold
+                      : Color.lerp(
+                          const Color(0xFF9EA4AE),
+                          AppTheme.coinGold,
+                          pct / 100.0,
+                        ),
+                ),
+                OutlinedGameText(
+                  '$pct%',
+                  fontSize: 12,
+                  strokeWidth: 2.6,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildToolboxesRow(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Row(
+        children: [
+          for (int i = 0; i < widget.store.toolboxes.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: _buildToolboxSlot(context, widget.store.toolboxes[i]),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildToolboxSlot(BuildContext context, ToolboxSlot slot) {
+    if (slot.isLocked) {
+      return GestureDetector(
+        key: Key('locked_toolbox_${slot.index}'),
+        onTap: () async {
+          SoundService.instance.playButtonTap();
+          final ok = await RewardedAdDialog.show(
+            context,
+            rewardLabel: 'Extra Toolbox',
+          );
+          if (ok == true) {
+            widget.store.unlockExtraToolbox(slot.index);
+          }
+        },
+        child: AspectRatio(
+          aspectRatio: 1.08,
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [AppTheme.boosterYellowTop, AppTheme.boosterYellowBottom],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppTheme.boosterYellowBorder, width: 2.4),
+              boxShadow: [
+                BoxShadow(
+                  color: AppTheme.boosterYellowBorder.withValues(alpha: 0.45),
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Stack(
+              children: [
+                const Center(
+                  child: Icon(
+                    Icons.add_rounded,
+                    size: 38,
+                    color: Color(0xFF6B5310),
+                  ),
+                ),
+                Positioned(
+                  right: 5,
+                  bottom: 5,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF43B929),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      'AD',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Active unlocked toolbox (or empty if queue finished)
+    final color = slot.color;
+    if (color == null) {
+      return AspectRatio(
+        aspectRatio: 1.08,
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppTheme.boardCreamDark.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: const Color(0xFFCBBBA0),
+              width: 2,
+            ),
+          ),
+          child: const Center(
+            child: Icon(Icons.check_circle_rounded, color: Color(0xFF68B659), size: 28),
+          ),
+        ),
+      );
+    }
+
+    final scaleAnim = slot.isCompleting
+        ? (1.0 - (slot.completionProgress * 0.25))
+        : 1.0;
+
+    return Transform.scale(
+      scale: scaleAnim,
+      child: AspectRatio(
+        aspectRatio: 1.08,
+        child: Container(
+          padding: const EdgeInsets.all(5.5),
+          decoration: BoxDecoration(
+            color: color.fill,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: color.darkRim, width: 2.4),
+            boxShadow: [
+              BoxShadow(
+                color: color.darkRim.withValues(alpha: 0.45),
+                offset: const Offset(0, 3.5),
+              ),
+            ],
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFFECEFF3),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Top center hole (slot 0)
+                _buildToolboxHole(color, filled: slot.filledCount >= 1),
+                const SizedBox(height: 5),
+                // Bottom two holes (slots 1 & 2)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _buildToolboxHole(color, filled: slot.filledCount >= 2),
+                    const SizedBox(width: 9),
+                    _buildToolboxHole(color, filled: slot.filledCount >= 3),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildToolboxHole(ScrewColor color, {required bool filled}) {
+    if (filled) {
+      return ScrewHeadWidget(color: color, size: 19);
+    }
+    return Container(
+      width: 17,
+      height: 17,
+      decoration: BoxDecoration(
+        color: AppTheme.holeEmpty,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.holeInnerShadow.withValues(alpha: 0.6),
+            blurRadius: 2,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMechanicHintPill(LevelDefinition def) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
+      child: Container(
+        key: const Key('mechanic_hint_pill'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: def.tier.topColor.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: def.tier.bottomColor.withValues(alpha: 0.7),
+            width: 1.6,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(def.tier.icon, size: 15, color: def.tier.bottomColor),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                def.mechanicHint!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.outlineDark,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWaitingHolesRow() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (int i = 0; i < widget.store.waitingHoles.length; i++) ...[
+            if (i > 0) const SizedBox(width: 12),
+            _buildWaitingHoleSlot(i, widget.store.waitingHoles[i]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWaitingHoleSlot(int index, ScrewColor? screwColor) {
+    final slotKey = _waitingHoleKeys.putIfAbsent(index, GlobalKey.new);
+    final holeWidget = _buildWaitingHole(screwColor);
+
+    if (index == widget.store.drillingHoleIndex) {
+      return KeyedSubtree(
+        key: slotKey,
+        child: AnimatedBuilder(
+          animation: _drillController,
+          builder: (_, child) {
+            final scale = _drillController.isAnimating
+                ? DrillHoleOverlay.holeCarveScale(_drillController.value)
+                : 0.0;
+            return Transform.scale(scale: scale, child: child);
+          },
+          child: holeWidget,
+        ),
+      );
+    }
+
+    // Progressive Broom sweep: keep snapshot screw visible until bristles sweep past this slot
+    final snapshot = widget.store.sweepingHolesSnapshot;
+    if (snapshot != null &&
+        index < snapshot.length &&
+        snapshot[index] != null &&
+        screwColor == null &&
+        _broomController.isAnimating) {
+      final snapColor = snapshot[index]!;
+      final total = widget.store.waitingHoles.length;
+      return KeyedSubtree(
+        key: slotKey,
+        child: AnimatedBuilder(
+          animation: _broomController,
+          builder: (_, _) {
+            final sScale = BroomSweepOverlay.holeScrewScale(
+              index,
+              total,
+              _broomController.value,
+            );
+            if (sScale <= 0.01) return _buildWaitingHole(null);
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                _buildWaitingHole(null),
+                Transform.scale(
+                  scale: sScale,
+                  child: ScrewHeadWidget(color: snapColor, size: 22),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+    }
+
+    return KeyedSubtree(key: slotKey, child: holeWidget);
+  }
+
+  Widget _buildWaitingHole(ScrewColor? screwColor) {
+    if (screwColor != null) {
+      return ScrewHeadWidget(color: screwColor, size: 22);
+    }
+    return Container(
+      width: 19,
+      height: 19,
+      decoration: BoxDecoration(
+        color: AppTheme.holeEmpty,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: AppTheme.holeInnerShadow.withValues(alpha: 0.55),
+          width: 1.5,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBoostersRow(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        KeyedSubtree(
+          key: _drillButtonKey,
+          child: _buildBoosterButton(
+            context,
+            type: BoosterType.drill,
+            icon: const DrillBoosterIcon(size: 40),
+            count: widget.store.drillCount,
+            onTap: () => _onBoosterTap(context, BoosterType.drill),
+          ),
+        ),
+        KeyedSubtree(
+          key: _hammerButtonKey,
+          child: _buildBoosterButton(
+            context,
+            type: BoosterType.hammer,
+            icon: const HammerBoosterIcon(size: 40),
+            count: widget.store.hammerCount,
+            onTap: () => _onBoosterTap(context, BoosterType.hammer),
+          ),
+        ),
+        KeyedSubtree(
+          key: _broomButtonKey,
+          child: _buildBoosterButton(
+            context,
+            type: BoosterType.broom,
+            icon: const BroomBoosterIcon(size: 40),
+            count: widget.store.broomCount,
+            onTap: () => _onBoosterTap(context, BoosterType.broom),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBoosterButton(
+    BuildContext context, {
+    required BoosterType type,
+    required Widget icon,
+    required int count,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      key: Key('booster_${type.name}'),
+      onTap: onTap,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 86,
+            height: 60,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [AppTheme.boosterYellowTop, AppTheme.boosterYellowBottom],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppTheme.boosterYellowBorder, width: 2.2),
+              boxShadow: [
+                BoxShadow(
+                  color: AppTheme.boosterYellowBorder.withValues(alpha: 0.45),
+                  offset: const Offset(0, 3.5),
+                ),
+              ],
+            ),
+            child: Center(child: icon),
+          ),
+
+          // Top-Right Badge: Green '+' if count == 0, White Number Pill if count > 0
+          Positioned(
+            top: -8,
+            right: -6,
+            child: count <= 0
+                ? Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2CC84D),
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(color: const Color(0xFF145E24), width: 2),
+                    ),
+                    child: const Icon(Icons.add_rounded, color: Colors.white, size: 18),
+                  )
+                : Container(
+                    constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(color: AppTheme.outlineDark, width: 2),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '$count',
+                      style: const TextStyle(
+                        color: AppTheme.outlineDark,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Active Hammer Targeting Instruction Pill (Matches Reference Screenshot 6!)
+  Widget _buildHammerTargetBanner() {
+    return Container(
+      key: const Key('hammer_target_banner'),
+      height: 58,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.outlineDark, width: 2.4),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.12),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          const HammerBoosterIcon(size: 38),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Text(
+              'Tap on glass to smash',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+                color: AppTheme.outlineDark,
+              ),
+            ),
+          ),
+          GestureDetector(
+            key: const Key('cancel_hammer_button'),
+            onTap: () {
+              SoundService.instance.playButtonTap();
+              widget.store.cancelBoosterMode();
+            },
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: const BoxDecoration(
+                color: Color(0xFFECEFF3),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.close_rounded, size: 20, color: AppTheme.outlineDark),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _onBoosterTap(BuildContext context, BoosterType type) async {
+    SoundService.instance.playButtonTap();
+    final count = widget.store.getBoosterCount(type);
+
+    if (count <= 0) {
+      await BoosterPurchaseModal.show(
+        context,
+        store: widget.store,
+        boosterType: type,
+      );
+      return;
+    }
+
+    switch (type) {
+      case BoosterType.drill:
+        if (!widget.store.canDrillMoreHoles) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Maximum extra holes reached!')),
+          );
+          return;
+        }
+        widget.store.useDrill();
+        break;
+      case BoosterType.hammer:
+        widget.store.activateHammerMode();
+        break;
+      case BoosterType.broom:
+        final swept = widget.store.useBroom();
+        if (!swept && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('No screws in waiting holes to sweep!')),
+          );
+        }
+        break;
+    }
+  }
+
+  Widget _buildBannerAdStrip(BuildContext context) {
+    final bottomPad = MediaQuery.paddingOf(context).bottom;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.only(bottom: bottomPad),
+      color: const Color(0xFFE6DCC4),
+      child: Container(
+        height: 48,
+        margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFFD5C8AA)),
+        ),
+        alignment: Alignment.center,
+        child: const Text(
+          'AD BANNER SPACE — READY FOR ADMOB',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF8B8172),
+            letterSpacing: 0.8,
+          ),
+        ),
+      ),
+    );
+  }
+}
