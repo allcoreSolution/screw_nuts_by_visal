@@ -152,10 +152,14 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(LevelSelectScreen), findsOneWidget);
+      expect(find.byKey(const Key('tier_card_easy')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('tier_card_easy')));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('level_tile_5')));
-      await tester.pump();
-      expect(find.text('Clear level 4 to unlock level 5'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('UNLOCK LEVEL 5'), findsWidgets);
     });
 
     testWidgets('Level 1 tile starts the game screen', (tester) async {
@@ -168,6 +172,8 @@ void main() {
 
       await tester.pumpWidget(MaterialApp(home: LevelSelectScreen(store: store)));
       await tester.pump();
+      await tester.tap(find.byKey(const Key('tier_card_easy')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('level_tile_1')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

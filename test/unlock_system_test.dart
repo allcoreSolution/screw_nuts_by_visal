@@ -19,18 +19,18 @@ void main() {
     test('unlockLevelWithCoins checks balance, deducts cost, and unlocks only that level', () async {
       final store = GameStore();
       await store.init();
-      expect(store.isLevelUnlocked(56), isFalse);
+      expect(store.isLevelUnlocked(321), isFalse);
 
       // Default coins (200) < Master single unlock cost (300)
-      expect(store.unlockLevelWithCoins(56), isFalse);
-      expect(store.isLevelUnlocked(56), isFalse);
+      expect(store.unlockLevelWithCoins(321), isFalse);
+      expect(store.isLevelUnlocked(321), isFalse);
 
       store.coins = 500;
-      expect(store.unlockLevelWithCoins(56), isTrue);
+      expect(store.unlockLevelWithCoins(321), isTrue);
       expect(store.coins, 200);
-      expect(store.isLevelUnlocked(56), isTrue);
+      expect(store.isLevelUnlocked(321), isTrue);
       // Lower levels remain locked (no accidental mass unlock)
-      expect(store.isLevelUnlocked(55), isFalse);
+      expect(store.isLevelUnlocked(320), isFalse);
       expect(store.isLevelUnlocked(2), isFalse);
     });
 
@@ -39,13 +39,13 @@ void main() {
       await store.init();
       final beforeCoins = store.coins;
 
-      expect(store.unlockLevelViaAd(76), isTrue);
+      expect(store.unlockLevelViaAd(421), isTrue);
       expect(store.coins, beforeCoins);
-      expect(store.isLevelUnlocked(76), isTrue);
-      expect(store.isLevelUnlocked(75), isFalse);
+      expect(store.isLevelUnlocked(421), isTrue);
+      expect(store.isLevelUnlocked(420), isFalse);
     });
 
-    test('unlockFullTierWithCoins unlocks all 20 Master levels without unlocking Legend', () async {
+    test('unlockFullTierWithCoins unlocks all 100 Master levels without unlocking Legend', () async {
       final store = GameStore();
       await store.init();
       store.coins = 1500;
@@ -53,10 +53,10 @@ void main() {
       expect(store.unlockFullTierWithCoins(LevelTier.master), isTrue);
       expect(store.coins, 300); // 1500 - 1200
       expect(store.isTierFullyUnlocked(LevelTier.master), isTrue);
-      for (int l = 56; l <= 75; l++) {
+      for (int l = 321; l <= 420; l++) {
         expect(store.isLevelUnlocked(l), isTrue, reason: 'Master L$l should be unlocked');
       }
-      expect(store.isLevelUnlocked(76), isFalse);
+      expect(store.isLevelUnlocked(421), isFalse);
       expect(store.isLevelUnlocked(20), isFalse);
     });
 
@@ -102,7 +102,7 @@ void main() {
       await b.init();
       expect(b.isLevelUnlocked(15), isTrue);
       expect(b.isTierFullyUnlocked(LevelTier.legend), isTrue);
-      expect(b.isLevelUnlocked(95), isTrue);
+      expect(b.isLevelUnlocked(500), isTrue);
       expect(b.isLevelUnlocked(14), isFalse);
     });
 
@@ -149,25 +149,28 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: LevelSelectScreen(store: store)));
       await tester.pump();
 
-      await tester.ensureVisible(find.byKey(const Key('tier_tab_master')));
-      await tester.tap(find.byKey(const Key('tier_tab_master')));
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('tier_card_master')),
+        200,
+      );
+      await tester.tap(find.byKey(const Key('tier_card_master')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('level_tile_56')));
+      await tester.tap(find.byKey(const Key('level_tile_321')));
       await tester.pumpAndSettle();
 
-      expect(find.text('UNLOCK LEVEL 56'), findsWidgets);
+      expect(find.text('UNLOCK LEVEL 321'), findsWidgets);
       expect(find.byKey(const Key('unlock_level_ad_btn')), findsOneWidget);
       expect(find.byKey(const Key('unlock_level_coins_btn')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('unlock_level_coins_btn')));
       await tester.pumpAndSettle();
 
-      expect(store.isLevelUnlocked(56), isTrue);
+      expect(store.isLevelUnlocked(321), isTrue);
       expect(store.coins, 200);
     });
 
-    testWidgets('Tapping UNLOCK on Legend Tier header opens UnlockTierDialog and unlocks all 20 levels',
+    testWidgets('Tapping UNLOCK on Legend Tier header opens UnlockTierDialog and unlocks all 80 levels',
         (WidgetTester tester) async {
       final store = GameStore();
       await store.init();
@@ -180,8 +183,11 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: LevelSelectScreen(store: store)));
       await tester.pump();
 
-      await tester.ensureVisible(find.byKey(const Key('tier_tab_legend')));
-      await tester.tap(find.byKey(const Key('tier_tab_legend')));
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('tier_card_legend')),
+        250,
+      );
+      await tester.tap(find.byKey(const Key('tier_card_legend')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('unlock_tier_btn_legend')));
@@ -195,7 +201,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(store.isTierFullyUnlocked(LevelTier.legend), isTrue);
-      expect(store.isLevelUnlocked(95), isTrue);
+      expect(store.isLevelUnlocked(500), isTrue);
       expect(store.coins, 200);
     });
 

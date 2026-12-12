@@ -27,7 +27,7 @@ enum PlateMaterial {
   brushedSteel,
 }
 
-/// Progression difficulty tiers from Easy up through Expert, Master, and Legend.
+/// 6 Progression difficulty tiers spanning all 500 campaign levels (1–500).
 enum LevelTier {
   easy,
   medium,
@@ -38,22 +38,35 @@ enum LevelTier {
 }
 
 extension LevelTierInfo on LevelTier {
-  String get label {
+  /// Total structured campaign levels managed by OnScrewNuts.
+  static const int maxCampaignLevel = 500;
+
+  /// Number of levels per quick-navigation chapter page when jumping.
+  static const int chapterPageSize = 50;
+
+  /// Total 50-level chapter pages (1..50 through 451..500).
+  static const int totalChapters = maxCampaignLevel ~/ chapterPageSize;
+
+  /// Title-case display name shown on Vertical Levels cards (matches UI design).
+  String get displayTitle {
     switch (this) {
       case LevelTier.easy:
-        return 'EASY';
+        return 'Beginner';
       case LevelTier.medium:
-        return 'INTERMEDIATE';
+        return 'Intermediate';
       case LevelTier.hard:
-        return 'ADVANCED';
+        return 'Advanced';
       case LevelTier.expert:
-        return 'EXPERT';
+        return 'Expert';
       case LevelTier.master:
-        return 'MASTER';
+        return 'Master';
       case LevelTier.legend:
-        return 'LEGEND';
+        return 'Legend';
     }
   }
+
+  /// Uppercase badge label used in compact HUD pills and dialogs.
+  String get label => displayTitle.toUpperCase();
 
   String get tagline {
     switch (this) {
@@ -62,13 +75,13 @@ extension LevelTierInfo on LevelTier {
       case LevelTier.medium:
         return 'Artistic bottles, lotus & wood puzzles';
       case LevelTier.hard:
-        return 'Mandala, dreamcatcher & jewel vaults';
+        return 'Mandala, dreamcatcher & royal gold vaults';
       case LevelTier.expert:
         return 'Festive diyas, rangoli & monuments';
       case LevelTier.master:
-        return 'Key locks, hex vaults & 7 colors';
+        return 'Brushed steel-on-wood silhouettes & key locks';
       case LevelTier.legend:
-        return 'Ice seals, key chains & 8-color bosses';
+        return 'Ice seals, multi-key chains & 8-color bosses';
     }
   }
 
@@ -77,84 +90,91 @@ extension LevelTierInfo on LevelTier {
       case LevelTier.easy:
         return 1;
       case LevelTier.medium:
-        return 11;
+        return 51;
       case LevelTier.hard:
-        return 21;
+        return 121;
       case LevelTier.expert:
-        return 36;
+        return 221;
       case LevelTier.master:
-        return 56;
+        return 321;
       case LevelTier.legend:
-        return 76;
+        return 421;
     }
   }
 
-  /// Last handcrafted/chapter level for this tier (Legend continues endlessly at 96+).
+  /// Last campaign level for this tier (50 + 70 + 100 + 100 + 100 + 80 = 500).
   int get endLevel {
     switch (this) {
       case LevelTier.easy:
-        return 10;
+        return 50;
       case LevelTier.medium:
-        return 20;
+        return 120;
       case LevelTier.hard:
-        return 35;
+        return 220;
       case LevelTier.expert:
-        return 55;
+        return 320;
       case LevelTier.master:
-        return 75;
+        return 420;
       case LevelTier.legend:
-        return 95;
+        return 500;
     }
   }
 
+  int get totalLevels => endLevel - startLevel + 1;
+
+  String get rangeLabel => '$startLevel – $endLevel';
+
+  /// Bright top facet color (used for 3D Hexagon Gem & tier header gradient).
   Color get topColor {
     switch (this) {
       case LevelTier.easy:
-        return const Color(0xFF56D431);
+        return const Color(0xFF3CD46D); // Emerald Green
       case LevelTier.medium:
-        return const Color(0xFF3FA4FF);
+        return const Color(0xFF3CB5F8); // Sky Blue
       case LevelTier.hard:
-        return const Color(0xFFFF982E);
+        return const Color(0xFFA855F7); // Royal Purple
       case LevelTier.expert:
-        return const Color(0xFF10B981);
+        return const Color(0xFF9AA4B2); // Silver / Platinum
       case LevelTier.master:
-        return const Color(0xFFA855F7);
+        return const Color(0xFFF6B922); // Golden Amber
       case LevelTier.legend:
-        return const Color(0xFFE11D48);
+        return const Color(0xFFF43F63); // Ruby Crimson
     }
   }
 
+  /// Deep bottom bevel color (used for 3D Hexagon Gem & tier header gradient).
   Color get bottomColor {
     switch (this) {
       case LevelTier.easy:
-        return const Color(0xFF34A818);
+        return const Color(0xFF159A43);
       case LevelTier.medium:
-        return const Color(0xFF1976E8);
+        return const Color(0xFF0E74C9);
       case LevelTier.hard:
-        return const Color(0xFFD9640C);
+        return const Color(0xFF6D28D9);
       case LevelTier.expert:
-        return const Color(0xFF047857);
+        return const Color(0xFF5D6678);
       case LevelTier.master:
-        return const Color(0xFF6B21A8);
+        return const Color(0xFFC27400);
       case LevelTier.legend:
-        return const Color(0xFF881337);
+        return const Color(0xFFC81038);
     }
   }
 
+  /// Light highlight color for the top gem facet & accents.
   Color get accentColor {
     switch (this) {
       case LevelTier.easy:
-        return const Color(0xFF86EFAC);
+        return const Color(0xFF8FF5AE);
       case LevelTier.medium:
-        return const Color(0xFF93C5FD);
+        return const Color(0xFF9AE2FF);
       case LevelTier.hard:
-        return const Color(0xFFFDE047);
+        return const Color(0xFFD9AEFF);
       case LevelTier.expert:
-        return const Color(0xFFA7F3D0);
+        return const Color(0xFFE2E8F0);
       case LevelTier.master:
-        return const Color(0xFFF5D0FE);
+        return const Color(0xFFFFEA8A);
       case LevelTier.legend:
-        return const Color(0xFFFFD53D);
+        return const Color(0xFFFFA3B5);
     }
   }
 
@@ -230,29 +250,42 @@ extension LevelTierInfo on LevelTier {
   int get tierCompletionBonus {
     switch (this) {
       case LevelTier.easy:
-        return 100;
-      case LevelTier.medium:
         return 150;
-      case LevelTier.hard:
+      case LevelTier.medium:
         return 250;
-      case LevelTier.expert:
+      case LevelTier.hard:
         return 350;
+      case LevelTier.expert:
+        return 500;
       case LevelTier.master:
-        return 400;
-      case LevelTier.legend:
         return 750;
+      case LevelTier.legend:
+        return 1500;
     }
   }
 
   static bool isBossLevel(int levelNumber) =>
-      levelNumber == 35 ||
-      levelNumber == 45 ||
-      levelNumber == 55 ||
-      levelNumber == 65 ||
-      levelNumber == 75 ||
+      levelNumber == 25 ||
+      levelNumber == 50 ||
       levelNumber == 85 ||
-      levelNumber == 95 ||
-      (levelNumber > 95 && (levelNumber % 10 == 0 || levelNumber % 10 == 5));
+      levelNumber == 120 ||
+      levelNumber == 170 ||
+      levelNumber == 220 ||
+      levelNumber == 270 ||
+      levelNumber == 320 ||
+      levelNumber == 370 ||
+      levelNumber == 420 ||
+      levelNumber == 460 ||
+      levelNumber == 500 ||
+      (levelNumber >= 100 && levelNumber % 50 == 0);
+
+  /// Major 50-level campaign milestones (50, 100, 150, ..., 500).
+  static bool isMilestone50(int levelNumber) =>
+      levelNumber >= 50 && levelNumber <= maxCampaignLevel && levelNumber % 50 == 0;
+
+  /// 0-based 50-level chapter index (0 = 1..50, ..., 9 = 451..500).
+  static int chapterIndexFor(int levelNumber) =>
+      ((levelNumber.clamp(1, maxCampaignLevel) - 1) ~/ chapterPageSize);
 
   static int unlockCoinCostForLevel(int levelNumber) {
     final base = forLevel(levelNumber).singleLevelUnlockCoins;
@@ -260,21 +293,21 @@ extension LevelTierInfo on LevelTier {
   }
 
   static LevelTier forLevel(int levelNumber) {
-    if (levelNumber <= 10) return LevelTier.easy;
-    if (levelNumber <= 20) return LevelTier.medium;
-    if (levelNumber <= 35) return LevelTier.hard;
-    if (levelNumber <= 55) return LevelTier.expert;
-    if (levelNumber <= 75) return LevelTier.master;
+    if (levelNumber <= 50) return LevelTier.easy;
+    if (levelNumber <= 120) return LevelTier.medium;
+    if (levelNumber <= 220) return LevelTier.hard;
+    if (levelNumber <= 320) return LevelTier.expert;
+    if (levelNumber <= 420) return LevelTier.master;
     return LevelTier.legend;
   }
 
   static bool isTierEndLevel(int levelNumber) =>
-      levelNumber == 10 ||
-      levelNumber == 20 ||
-      levelNumber == 35 ||
-      levelNumber == 55 ||
-      levelNumber == 75 ||
-      levelNumber == 95;
+      levelNumber == 50 ||
+      levelNumber == 120 ||
+      levelNumber == 220 ||
+      levelNumber == 320 ||
+      levelNumber == 420 ||
+      levelNumber == 500;
 }
 
 enum PlatePhysicsState {
@@ -322,7 +355,7 @@ extension BoosterInfo on BoosterType {
       case BoosterType.drill:
         return 'Add a hole';
       case BoosterType.hammer:
-        return 'Smash any glass plate';
+        return 'Break a glass';
       case BoosterType.broom:
         return 'Clear waiting holes';
     }
@@ -658,8 +691,11 @@ class ToolboxSlot {
   ScrewColor? color;
   int filledCount;
   bool isCompleting;
-  double completionProgress; // 0..1 animation when full
-  bool starBurstFired; // true once lid seals & 3 stars launch
+  double completionProgress; // 0..1 animation when full (lid -> 3 stars -> exit)
+  bool lidSealed; // true once lid snaps shut (plays seal SFX)
+  bool starBurstFired; // true once 3 lid stars lift off toward Star Badge
+  double arrivalProgress; // 0..1 smooth left-to-right conveyor slide-in for new box
+  bool arrivalAutoPulled; // true once waiting-hole auto-pull ran for this arrived box
 
   ToolboxSlot({
     required this.index,
@@ -668,8 +704,13 @@ class ToolboxSlot {
     this.filledCount = 0,
     this.isCompleting = false,
     this.completionProgress = 0.0,
+    this.lidSealed = false,
     this.starBurstFired = false,
+    this.arrivalProgress = 1.0,
+    this.arrivalAutoPulled = true,
   });
+
+  bool get isArriving => !isLocked && color != null && arrivalProgress < 1.0;
 
   bool get canAcceptScrew =>
       !isLocked && !isCompleting && color != null && filledCount < 3;

@@ -1,5 +1,7 @@
 # OnScrewNuts
 
+**Developed by Vishal Chauhan**
+
 2D physics screw-sort & layered-plate puzzle game built with Flutter (Android, iOS, Desktop, Web).
 
 ## Features
@@ -30,3 +32,6 @@ flutter analyze
 flutter test
 flutter run
 ```
+
+---
+*OnScrewNuts — Developed by Vishal Chauhan*

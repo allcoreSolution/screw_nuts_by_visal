@@ -51,79 +51,126 @@ void drawCartoonScrew(
   canvas.translate(center.dx, center.dy);
   canvas.rotate(rotation);
 
-  // Soft drop shadow
+  // Soft ground shadow + 3D extruded metal skirt
   canvas.drawCircle(
-    Offset(0, radius * 0.14),
+    Offset(0, radius * 0.22),
     radius,
-    Paint()..color = Colors.black.withValues(alpha: 0.22 * opacity),
+    Paint()..color = Colors.black.withValues(alpha: 0.24 * opacity),
+  );
+  canvas.drawCircle(
+    Offset(0, radius * 0.11),
+    radius,
+    Paint()..color = color.darkRim.withValues(alpha: opacity),
   );
 
-  // Outer dark rim
+  // Outer chamfered rim
   canvas.drawCircle(
     Offset.zero,
     radius,
     Paint()..color = color.darkRim.withValues(alpha: opacity),
   );
 
-  // Main screw head body
+  // 3D Spherical dome head with radial specular shading
+  final domeCenter = Offset(0, -radius * 0.04);
   canvas.drawCircle(
-    Offset(0, -radius * 0.04),
+    domeCenter,
     radius * 0.88,
-    Paint()..color = color.fill.withValues(alpha: opacity),
+    Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(-0.34, -0.38),
+        radius: 0.96,
+        colors: [
+          Color.lerp(color.fill, Colors.white, 0.36)!.withValues(alpha: opacity),
+          color.fill.withValues(alpha: opacity),
+          Color.lerp(color.fill, color.darkRim, 0.38)!.withValues(alpha: opacity),
+        ],
+        stops: const [0.0, 0.56, 1.0],
+      ).createShader(Rect.fromCircle(center: domeCenter, radius: radius * 0.88)),
   );
 
   // Top-left glossy highlight arc
   canvas.drawArc(
     Rect.fromCircle(center: Offset(0, -radius * 0.05), radius: radius * 0.72),
-    -math.pi * 0.85,
-    math.pi * 0.65,
+    -math.pi * 0.86,
+    math.pi * 0.68,
     false,
     Paint()
-      ..color = color.lightHighlight.withValues(alpha: 0.85 * opacity)
+      ..color = Colors.white.withValues(alpha: 0.62 * opacity)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = radius * 0.18
+      ..strokeWidth = radius * 0.16
       ..strokeCap = StrokeCap.round,
   );
 
-  // Phillips cross (+) slot
+  // Recessed Phillips cross (+) slot with crisp lower-edge specular rim
+  final arm = radius * 0.44;
+  final rimHighlight = Paint()
+    ..color = Colors.white.withValues(alpha: 0.34 * opacity)
+    ..strokeWidth = radius * 0.24
+    ..strokeCap = StrokeCap.round;
+  canvas.drawLine(Offset(-arm, radius * 0.07), Offset(arm, radius * 0.07), rimHighlight);
+  canvas.drawLine(Offset(radius * 0.06, -arm), Offset(radius * 0.06, arm), rimHighlight);
+
   final crossPaint = Paint()
     ..color = color.slotColor.withValues(alpha: opacity)
-    ..strokeWidth = radius * 0.28
+    ..strokeWidth = radius * 0.27
     ..strokeCap = StrokeCap.round;
 
-  final arm = radius * 0.44;
   canvas.drawLine(Offset(-arm, 0), Offset(arm, 0), crossPaint);
   canvas.drawLine(Offset(0, -arm), Offset(0, arm), crossPaint);
 
   canvas.restore();
 }
 
-/// Glossy Splash App Icon (Blue sunburst + Golden Yellow & Pink 3D Screws + Sparkles).
+/// Official Glossy Golden-Framed App Logo (`assets/images/app_logo.png`)
+/// with crisp transparent rounded corners and warm drop shadow across Splash, Home,
+/// Settings, and Pause UI.
 class OnScrewNutsLogo extends StatelessWidget {
   final double size;
-  const OnScrewNutsLogo({super.key, this.size = 132});
+  final bool showShadow;
+
+  const OnScrewNutsLogo({
+    super.key,
+    this.size = 132,
+    this.showShadow = true,
+  });
+
+  static const String assetPath = 'assets/images/app_logo.png';
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(size * 0.19);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.24),
-        border: Border.all(color: Colors.white, width: size * 0.04),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        borderRadius: radius,
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: const Color(0xFF5A2E06).withValues(alpha: 0.30),
+                  blurRadius: (size * 0.14).clamp(6.0, 22.0),
+                  offset: Offset(0, (size * 0.065).clamp(3.0, 10.0)),
+                ),
+                BoxShadow(
+                  color: const Color(0xFFFFCA28).withValues(alpha: 0.32),
+                  blurRadius: (size * 0.12).clamp(4.0, 18.0),
+                  spreadRadius: 1,
+                ),
+              ]
+            : null,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(size * 0.21),
-        child: CustomPaint(
-          size: Size.square(size),
-          painter: _LogoPainter(),
+        borderRadius: radius,
+        child: Image.asset(
+          assetPath,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (_, _, _) => CustomPaint(
+            size: Size.square(size),
+            painter: _LogoPainter(),
+          ),
         ),
       ),
     );
@@ -471,7 +518,7 @@ class _BroomIconPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Gold Coin Icon used in Coin Pill, Booster Purchase, and Shop Packs.
+/// Chunky 3D Gold Coin Icon used in Coin Pill, Booster Purchase, and Shop Packs.
 class CoinIcon extends StatelessWidget {
   final double size;
   const CoinIcon({super.key, this.size = 24});
@@ -483,19 +530,47 @@ class CoinIcon extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFEE6B), Color(0xFFF5A623)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+        gradient: const RadialGradient(
+          center: Alignment(-0.32, -0.36),
+          radius: 0.95,
+          colors: [Color(0xFFFFF799), Color(0xFFFFCA28), Color(0xFFD97706)],
+          stops: [0.0, 0.58, 1.0],
         ),
-        border: Border.all(color: const Color(0xFF9E5A00), width: size * 0.08),
+        border: Border.all(color: const Color(0xFF8C4A00), width: size * 0.085),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF9E5400),
+            offset: Offset(0, size * 0.10),
+            blurRadius: 0,
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            offset: Offset(0, size * 0.14),
+            blurRadius: 2.5,
+          ),
+        ],
       ),
-      child: Center(
-        child: Icon(
-          Icons.star_rounded,
-          color: const Color(0xFFCC7A00),
-          size: size * 0.58,
-        ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned(
+            top: size * 0.08,
+            left: size * 0.16,
+            right: size * 0.16,
+            height: size * 0.24,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(size),
+              ),
+            ),
+          ),
+          Icon(
+            Icons.star_rounded,
+            color: const Color(0xFFAC5F00),
+            size: size * 0.56,
+          ),
+        ],
       ),
     );
   }

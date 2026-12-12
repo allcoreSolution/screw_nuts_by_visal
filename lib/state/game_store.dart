@@ -172,6 +172,7 @@ class GameStore extends ChangeNotifier {
 
       SoundService.instance.soundEnabled = soundEnabled;
       SoundService.instance.hapticsEnabled = hapticsEnabled;
+      SoundService.instance.init();
     } catch (_) {
       currentLevel = overrideStartLevel ?? 1;
     }
@@ -211,6 +212,7 @@ class GameStore extends ChangeNotifier {
 
   /// Initializes all plates, screws, toolboxes, and waiting holes for [levelNumber].
   void loadLevel(int levelNumber) {
+    SoundService.instance.stopLevelWin();
     currentLevel = levelNumber;
 
     levelDef = LevelGenerator.generate(levelNumber);
@@ -245,10 +247,10 @@ class GameStore extends ChangeNotifier {
     // Build smart toolbox queue: count triplets per color, prioritizing accessible top-layer screws
     _buildSmartToolboxQueue();
 
-    // 4 Toolbox Slots: first 2 unlocked & populated, slots 2 & 3 locked behind AD
+    // 4 Toolbox Slots: first 2 unlocked & populated with staggered conveyor slide-in
     toolboxes = List.generate(4, (i) => ToolboxSlot(index: i, isLocked: i >= 2));
     for (int i = 0; i < 2; i++) {
-      _assignNextColorToBox(toolboxes[i]);
+      _assignNextColorToBox(toolboxes[i], startArrivalAt: i == 0 ? 0.0 : -0.22);
     }
 
     // Trigger initial physics check in case any plate starts with 1 screw
@@ -330,15 +332,20 @@ class GameStore extends ChangeNotifier {
 
   /// Assigns the next color from [_toolboxQueue] to [box] and reconciles any
   /// pre-cleared screws of that color (from Hammer/Broom/Revive).
-  void _assignNextColorToBox(ToolboxSlot box) {
+  void _assignNextColorToBox(ToolboxSlot box, {double startArrivalAt = 0.0}) {
     while (true) {
       final nextColor = _popNextToolboxColor();
       box.color = nextColor;
       box.filledCount = 0;
       box.isCompleting = false;
       box.completionProgress = 0.0;
+      box.lidSealed = false;
       box.starBurstFired = false;
-      if (nextColor == null) return;
+      if (nextColor == null) {
+        box.arrivalProgress = 1.0;
+        box.arrivalAutoPulled = true;
+        return;
+      }
 
       final pre = _preClearedPerColor[nextColor] ?? 0;
       if (pre >= 3) {
@@ -349,6 +356,8 @@ class GameStore extends ChangeNotifier {
         box.filledCount = pre;
         _preClearedPerColor[nextColor] = 0;
       }
+      box.arrivalProgress = startArrivalAt;
+      box.arrivalAutoPulled = false;
       return;
     }
   }
@@ -499,6 +508,7 @@ class GameStore extends ChangeNotifier {
       if (targetBox.filledCount >= 3) {
         targetBox.isCompleting = true;
         targetBox.completionProgress = 0.0;
+        targetBox.lidSealed = false;
         targetBox.starBurstFired = false;
       }
 
@@ -648,25 +658,33 @@ class GameStore extends ChangeNotifier {
 
     // 4. Advance Flying Screw animations
     if (flyingScrews.isNotEmpty) {
+      bool playedDropThisFrame = false;
       for (int i = flyingScrews.length - 1; i >= 0; i--) {
         final f = flyingScrews[i];
         f.progress += clampedDt * 4.2;
         if (f.progress >= 1.0) {
           flyingScrews.removeAt(i);
-          SoundService.instance.playPop();
+          if (!playedDropThisFrame) {
+            playedDropThisFrame = true;
+            SoundService.instance.playScrewDrop();
+          }
         }
       }
       changed = true;
     }
 
-    // 5. Advance Toolbox lid-cover & star-launch animations, then auto-pull from waiting holes
+    // 5. Advance Toolbox 5-beat lifecycle (Lid close -> 3 Stars on lid -> Lift off + Exit -> New Box Slide-In)
     for (final box in toolboxes) {
       if (box.isCompleting) {
-        box.completionProgress += clampedDt * 1.45;
-        // At 0.42 the 3D lid snaps shut -> play seal SFX & launch 3 golden stars to the Star Badge!
-        if (!box.starBurstFired && box.completionProgress >= 0.42) {
-          box.starBurstFired = true;
+        box.completionProgress += clampedDt * 0.95;
+        // Beat 1 -> 2 (0.30): 3D lid snaps shut -> play seal SFX, then 3 golden stars pop on lid!
+        if (!box.lidSealed && box.completionProgress >= 0.30) {
+          box.lidSealed = true;
           SoundService.instance.playBoxComplete();
+        }
+        // Beat 3 -> 4 (0.65): 3 triangle stars lift off to Star Badge while filled box exits!
+        if (!box.starBurstFired && box.completionProgress >= 0.65) {
+          box.starBurstFired = true;
           final completedColor = box.color ?? ScrewColor.values.first;
           boxCompleteSequence++;
           pendingBoxStarEvents.add(
@@ -678,12 +696,22 @@ class GameStore extends ChangeNotifier {
             ),
           );
         }
+        // Beat 5 (1.00): Filled box vanished -> slide in next queued color from the left!
         if (box.completionProgress >= 1.0) {
-          if (!box.starBurstFired) {
-            box.starBurstFired = true;
+          if (!box.lidSealed) {
+            box.lidSealed = true;
             SoundService.instance.playBoxComplete();
           }
-          _assignNextColorToBox(box);
+          _assignNextColorToBox(box, startArrivalAt: 0.0);
+          _checkWinCondition();
+          _checkLoseCondition();
+        }
+        changed = true;
+      } else if (box.isArriving) {
+        // Smooth conveyor slide-in (~0.38s) with waiting-hole auto-pull right as the box docks
+        box.arrivalProgress = (box.arrivalProgress + clampedDt * 2.65).clamp(-1.0, 1.0);
+        if (!box.arrivalAutoPulled && box.arrivalProgress >= 0.72) {
+          box.arrivalAutoPulled = true;
           _autoPullWaitingScrews();
           _checkWinCondition();
           _checkLoseCondition();
@@ -722,6 +750,7 @@ class GameStore extends ChangeNotifier {
   /// Automatically moves any matching screws from Waiting Holes into newly active toolboxes.
   void _autoPullWaitingScrews() {
     bool movedAny = true;
+    bool playedDrop = false;
     while (movedAny) {
       movedAny = false;
       for (int h = 0; h < waitingHoles.length; h++) {
@@ -733,10 +762,14 @@ class GameStore extends ChangeNotifier {
             waitingHoles[h] = null;
             box.filledCount++;
             _collectedScrewsCount++;
-            SoundService.instance.playPop();
+            if (!playedDrop) {
+              playedDrop = true;
+              SoundService.instance.playScrewDrop();
+            }
             if (box.filledCount >= 3) {
               box.isCompleting = true;
               box.completionProgress = 0.0;
+              box.lidSealed = false;
               box.starBurstFired = false;
             }
             movedAny = true;
@@ -764,14 +797,27 @@ class GameStore extends ChangeNotifier {
         lastLevelClearedTier = true;
         lastTierBonus = levelDef.tier.tierCompletionBonus;
         coins += lastTierBonus;
-        if (levelDef.tier == LevelTier.master || levelDef.tier == LevelTier.legend) {
+        if (levelDef.tier.index >= LevelTier.master.index) {
           hammerCount++;
         }
+      } else if (isFirstClear && LevelTierInfo.isMilestone50(currentLevel)) {
+        // 50-level campaign milestone chest (100, 150, 200, ..., 450)
+        coins += 200;
+        final cycle = (currentLevel ~/ 50) % 3;
+        if (cycle == 0) {
+          hammerCount++;
+        } else if (cycle == 1) {
+          broomCount++;
+        } else {
+          drillCount++;
+        }
       }
-      if (currentLevel == highestLevel) {
-        highestLevel = currentLevel + 1;
-      } else if (currentLevel > highestLevel) {
-        unlockedLevels.add(currentLevel + 1);
+      if (currentLevel < LevelTierInfo.maxCampaignLevel) {
+        if (currentLevel == highestLevel) {
+          highestLevel = currentLevel + 1;
+        } else if (currentLevel > highestLevel) {
+          unlockedLevels.add(currentLevel + 1);
+        }
       }
       SoundService.instance.playLevelWin();
       _persist();
@@ -780,8 +826,8 @@ class GameStore extends ChangeNotifier {
 
   void _checkLoseCondition() {
     if (status != LevelStatus.playing) return;
-    // Wait while boxes are animating out (they might free waiting holes!)
-    if (toolboxes.any((t) => t.isCompleting)) return;
+    // Wait while boxes are exiting or sliding in (new boxes can auto-pull waiting holes!)
+    if (toolboxes.any((t) => t.isCompleting || t.isArriving)) return;
 
     final hasEmptyWaitingHole = waitingHoles.any((c) => c == null);
     if (hasEmptyWaitingHole) return;
@@ -1014,7 +1060,7 @@ class GameStore extends ChangeNotifier {
     drillCount += product.drills;
     hammerCount += product.hammers;
     broomCount += product.brooms;
-    SoundService.instance.playLevelWin();
+    SoundService.instance.playBoxComplete();
     _persist();
     notifyListeners();
   }
@@ -1094,25 +1140,57 @@ class GameStore extends ChangeNotifier {
     return true;
   }
 
+  /// Total stars earned across the 500-level campaign (max 1500).
+  int get totalCampaignStars {
+    int sum = 0;
+    for (final entry in levelStars.entries) {
+      if (entry.key >= 1 && entry.key <= LevelTierInfo.maxCampaignLevel) {
+        sum += entry.value.clamp(0, 3);
+      }
+    }
+    return sum;
+  }
+
+  /// Number of distinct levels cleared in the 1-500 campaign.
+  int get clearedCampaignLevels => levelStars.entries
+      .where((e) => e.key >= 1 && e.key <= LevelTierInfo.maxCampaignLevel && e.value > 0)
+      .length;
+
   /// All unlocked level numbers up to [maxLevel] in ascending order.
   List<int> getUnlockedLevelsList({int? maxLevel}) {
-    final tierMax = unlockedTierIds.contains(LevelTier.legend.name)
-        ? 95
-        : (unlockedTierIds.contains(LevelTier.master.name)
-            ? 75
-            : (unlockedTierIds.contains(LevelTier.expert.name) ? 55 : 1));
-    final upper = maxLevel ??
-        math.max(
-          highestLevel,
-          math.max(
-            unlockedLevels.isEmpty ? 1 : unlockedLevels.reduce(math.max),
-            tierMax,
-          ),
-        );
+    int tierMax = 1;
+    for (final t in LevelTier.values) {
+      if (unlockedTierIds.contains(t.name) && t.endLevel > tierMax) {
+        tierMax = t.endLevel;
+      }
+    }
+    final upper = (maxLevel ??
+            math.max(
+              highestLevel,
+              math.max(
+                unlockedLevels.isEmpty ? 1 : unlockedLevels.reduce(math.max),
+                tierMax,
+              ),
+            ))
+        .clamp(1, LevelTierInfo.maxCampaignLevel);
     return [
       for (int l = 1; l <= upper; l++)
         if (isLevelUnlocked(l)) l,
     ];
+  }
+
+  /// Compact window of unlocked levels centered around [currentLevel] so the Pause
+  /// quick-picker stays fast even when all 500 levels are unlocked.
+  List<int> getUnlockedLevelsWindow({int radius = 12}) {
+    final all = getUnlockedLevelsList();
+    if (all.length <= radius * 2 + 1) return all;
+    final idx = all.indexOf(currentLevel);
+    if (idx == -1) {
+      return all.take(radius * 2 + 1).toList();
+    }
+    final start = math.max(0, math.min(idx - radius, all.length - (radius * 2 + 1)));
+    final end = math.min(all.length, start + radius * 2 + 1);
+    return all.sublist(start, end);
   }
 
   /// Unlocks a single locked [level] using coins. Returns false if insufficient coins.
@@ -1152,19 +1230,21 @@ class GameStore extends ChangeNotifier {
     if (coins < cost) return false;
     coins -= cost;
     unlockedTierIds.add(tier.name);
-    SoundService.instance.playLevelWin();
+    SoundService.instance.playBoxComplete();
     _persist();
     notifyListeners();
     return true;
   }
 
-  /// Debug helper: unlocks Easy, Intermediate, Advanced, Expert, Master & Legend (Levels 1-95).
+  /// Debug helper: unlocks all 10 campaign tiers (Levels 1-500).
   void unlockAllLevelsForDebug() {
     for (final t in LevelTier.values) {
       unlockedTierIds.add(t.name);
     }
-    if (highestLevel < 95) highestLevel = 95;
-    SoundService.instance.playLevelWin();
+    if (highestLevel < LevelTierInfo.maxCampaignLevel) {
+      highestLevel = LevelTierInfo.maxCampaignLevel;
+    }
+    SoundService.instance.playBoxComplete();
     _persist();
     notifyListeners();
   }

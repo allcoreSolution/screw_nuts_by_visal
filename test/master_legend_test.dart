@@ -82,11 +82,11 @@ void main() {
       }
     });
 
-    test('Master Tier (56-75) has 20 unique Steel-on-Wood silhouettes with key-locks & 6-7 colors', () {
+    test('Master Tier (321-420) has Steel-on-Wood silhouettes with key-locks & 6-7 colors', () {
       final names = <String>{};
       int brushedSteelLevels = 0;
       int crescentLevels = 0;
-      for (int lvl = 56; lvl <= 75; lvl++) {
+      for (int lvl = 321; lvl <= 340; lvl++) {
         final def = LevelGenerator.generate(lvl);
         expect(def.tier, LevelTier.master, reason: 'L$lvl should be Master');
         expect(names.add(def.name), isTrue, reason: 'Duplicate Master name ${def.name}');
@@ -105,24 +105,24 @@ void main() {
           crescentLevels++;
         }
       }
-      expect(brushedSteelLevels, 20, reason: 'All 20 Master levels should use brushedSteel plates');
+      expect(brushedSteelLevels, 20, reason: 'All 20 Master showcase levels should use brushedSteel plates');
       expect(crescentLevels, greaterThanOrEqualTo(6),
           reason: 'Multiple Master silhouettes should exercise the crescent shape');
-      expect(LevelGenerator.generate(56).name, 'Panda Cub');
-      expect(LevelGenerator.generate(57).name, 'Palm Island');
-      expect(LevelGenerator.generate(58).name, 'Fairy Castle');
-      expect(LevelGenerator.generate(59).name, 'Spider Acrobat');
-      expect(LevelGenerator.generate(60).name, 'Pirate Ranger');
-      expect(LevelGenerator.generate(61).name, 'Mythic Warrior');
-      expect(LevelGenerator.generate(65).name, 'Warrior King');
-      expect(LevelGenerator.generate(75).name, 'Master Steel Crown');
-      expect(LevelGenerator.generate(65).isBoss, isTrue);
-      expect(LevelGenerator.generate(75).isBoss, isTrue);
+      expect(LevelGenerator.generate(321).name, 'Panda Cub');
+      expect(LevelGenerator.generate(322).name, 'Palm Island');
+      expect(LevelGenerator.generate(323).name, 'Fairy Castle');
+      expect(LevelGenerator.generate(324).name, 'Spider Acrobat');
+      expect(LevelGenerator.generate(325).name, 'Pirate Ranger');
+      expect(LevelGenerator.generate(326).name, 'Mythic Warrior');
+      expect(LevelGenerator.generate(330).name, 'Warrior King');
+      expect(LevelGenerator.generate(340).name, 'Master Steel Crown');
+      expect(LevelGenerator.generate(370).isBoss, isTrue);
+      expect(LevelGenerator.generate(420).isBoss, isTrue);
     });
 
-    test('Legend Tier (76-95) has 20 unique handcrafted levels with ice seals, key-locks & up to 8 colors', () {
+    test('Legend Tier (421-500) has ice seals, key-locks & up to 8 colors ending with Boss L500', () {
       final names = <String>{};
-      for (int lvl = 76; lvl <= 95; lvl++) {
+      for (int lvl = 421; lvl <= 440; lvl++) {
         final def = LevelGenerator.generate(lvl);
         expect(def.tier, LevelTier.legend, reason: 'L$lvl should be Legend');
         expect(names.add(def.name), isTrue, reason: 'Duplicate Legend name ${def.name}');
@@ -133,16 +133,16 @@ void main() {
         expect(def.screws.any((s) => s.isFrozen), isTrue, reason: 'L$lvl should have ice screws');
       }
       // Later Legend levels exercise all 8 screw colors
-      expect(LevelGenerator.generate(95).screws.map((s) => s.color).toSet().length, 8);
-      expect(LevelGenerator.generate(85).isBoss, isTrue);
-      expect(LevelGenerator.generate(95).isBoss, isTrue);
+      expect(LevelGenerator.generate(440).screws.map((s) => s.color).toSet().length, 8);
+      expect(LevelGenerator.generate(460).isBoss, isTrue);
+      expect(LevelGenerator.generate(500).isBoss, isTrue);
     });
   });
 
   group('Master & Legend Gameplay Mechanics', () {
     test('Key screw unlocks paired padlock screw when removed', () async {
       final store = GameStore();
-      await store.init(overrideStartLevel: 56);
+      await store.init(overrideStartLevel: 321);
 
       final lockedScrew = store.screws.firstWhere((s) => s.spec.lockedByScrewId != null);
       final keyScrew = store.screws.firstWhere((s) => s.spec.id == lockedScrew.spec.lockedByScrewId);
@@ -160,7 +160,7 @@ void main() {
 
     test('Legend Ice screw cracks frost on 1st tap and unscrews on 2nd tap', () async {
       final store = GameStore();
-      await store.init(overrideStartLevel: 76);
+      await store.init(overrideStartLevel: 421);
 
       // Find an unblocked, unlocked frozen screw (or clear upper plates until one is free)
       BoardScrew? frozen = store.screws.where((s) => s.isFrozen).first;
@@ -252,11 +252,11 @@ void main() {
   });
 
   group('Master & Legend UI Widgets', () {
-    testWidgets('LevelSelectScreen filters Master (56-75) and Legend (76-95) tiers cleanly',
+    testWidgets('LevelSelectScreen vertical Master (321-420) and Legend (421-500) cards open cleanly',
         (WidgetTester tester) async {
       final store = GameStore();
       await store.init();
-      store.highestLevel = 95;
+      store.highestLevel = 500;
 
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -265,26 +265,27 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: LevelSelectScreen(store: store)));
       await tester.pump();
 
-      // Switch to MASTER tier tab
-      await tester.ensureVisible(find.byKey(const Key('tier_tab_master')));
-      await tester.tap(find.byKey(const Key('tier_tab_master')));
+      // Tap Master vertical card (321-420)
+      await tester.scrollUntilVisible(find.byKey(const Key('tier_card_master')), 200);
+      await tester.tap(find.byKey(const Key('tier_card_master')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('tier_header_master')), findsOneWidget);
-      expect(find.byKey(const Key('level_tile_56')), findsOneWidget);
-      expect(find.byKey(const Key('level_tile_75')), findsOneWidget);
+      expect(find.byKey(const Key('level_tile_321')), findsOneWidget);
 
-      // Switch to LEGEND tier tab
-      await tester.ensureVisible(find.byKey(const Key('tier_tab_legend')));
-      await tester.tap(find.byKey(const Key('tier_tab_legend')));
+      // Go back to vertical list and tap Legend vertical card (421-500)
+      await tester.tap(find.byKey(const Key('levels_back_btn')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byKey(const Key('tier_card_legend')), 250);
+      await tester.tap(find.byKey(const Key('tier_card_legend')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('tier_header_legend')), findsOneWidget);
-      expect(find.byKey(const Key('level_tile_76')), findsOneWidget);
+      expect(find.byKey(const Key('level_tile_421')), findsOneWidget);
     });
 
     testWidgets('GameScreen renders Master & Legend tier badges and mechanic hints',
         (WidgetTester tester) async {
       final store = GameStore();
-      await store.init(overrideStartLevel: 56);
+      await store.init(overrideStartLevel: 321);
 
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -293,14 +294,14 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: GameScreen(store: store)));
       await tester.pump();
 
-      expect(find.text('LEVEL 56'), findsWidgets);
+      expect(find.text('LEVEL 321'), findsWidgets);
       expect(find.byKey(const Key('game_tier_badge_master')), findsOneWidget);
       expect(find.text('Panda Cub'), findsOneWidget);
       expect(find.byKey(const Key('mechanic_hint_pill')), findsOneWidget);
 
       // Verify other iconic Master Steel-on-Wood silhouettes render cleanly with Steel & Timber theme
       ThemeRegistry.setActive(ThemeRegistry.steelTimber);
-      for (final lvl in [57, 58, 59, 60, 61, 65, 75]) {
+      for (final lvl in [322, 323, 324, 325, 326, 330, 340]) {
         store.loadLevel(lvl);
         await tester.pump();
         expect(find.text('LEVEL $lvl'), findsWidgets);
@@ -308,13 +309,13 @@ void main() {
         expect(tester.takeException(), isNull, reason: 'Master L$lvl rendered with exception');
       }
 
-      // Load Legend Finale Boss (Level 95)
-      store.loadLevel(95);
+      // Load Legend Finale Boss (Level 500)
+      store.loadLevel(500);
       await tester.pump();
-      expect(find.text('LEVEL 95'), findsWidgets);
+      expect(find.text('LEVEL 500'), findsWidgets);
       expect(find.byKey(const Key('game_tier_badge_legend')), findsOneWidget);
       expect(find.text('LEGEND BOSS'), findsOneWidget);
-      expect(find.text('Ultimate Legend'), findsOneWidget);
+      expect(find.text('Grand Emperor 500'), findsOneWidget);
     });
   });
 }

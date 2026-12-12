@@ -3,6 +3,7 @@ import '../../state/game_store.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_pack.dart';
 import '../widgets/cartoon_icons.dart';
+import '../widgets/developer_credit_badge.dart';
 import '../widgets/glossy_button.dart';
 
 /// Theme gallery: preview, apply, unlock by level or buy with coins.
@@ -56,6 +57,11 @@ class ThemesScreen extends StatelessWidget {
                       itemCount: ThemeRegistry.all.length,
                       itemBuilder: (context, i) => _card(context, ThemeRegistry.all[i]),
                     ),
+                  ),
+                  const DeveloperCreditBadge(
+                    key: Key('themes_developer_credit'),
+                    variant: DeveloperCreditVariant.pill,
+                    padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
                   ),
                 ],
               ),

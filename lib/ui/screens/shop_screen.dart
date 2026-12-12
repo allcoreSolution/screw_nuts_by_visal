@@ -6,6 +6,7 @@ import '../../services/sound_service.dart';
 import '../../state/game_store.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/cartoon_icons.dart';
+import '../widgets/developer_credit_badge.dart';
 
 /// In-Game Shop Screen matching Reference Screenshots 7–11 (Striped Awning + 4 Bundles + 6 Coin Packs).
 class ShopScreen extends StatelessWidget {
@@ -38,6 +39,11 @@ class ShopScreen extends StatelessWidget {
                       _buildCoinPackRow(context, pack),
                       const SizedBox(height: 10),
                     ],
+                    const DeveloperCreditBadge(
+                      key: Key('shop_developer_credit'),
+                      variant: DeveloperCreditVariant.pill,
+                      padding: EdgeInsets.only(top: 6, bottom: 4),
+                    ),
                   ],
                 ),
               ),
@@ -375,12 +381,14 @@ class ShopScreen extends StatelessWidget {
         ),
         alignment: Alignment.center,
         child: const Text(
-          'AD BANNER SPACE — READY FOR ADMOB',
+          'OnScrewNuts • $kDeveloperCreditText',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF8B8172),
-            letterSpacing: 0.8,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF5D4A35),
+            letterSpacing: 0.4,
           ),
         ),
       ),

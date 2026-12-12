@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'services/sound_service.dart';
 import 'state/game_store.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_pack.dart';
@@ -13,6 +14,8 @@ void main() async {
   ]);
 
   final store = GameStore();
+  // Pre-cache all 11 sound assets & configure multi-sound AudioContext before first tap
+  await SoundService.instance.init();
   // Real ads / purchases plug in here, e.g.:
   //   AdService.instance = AdMobAdService();
   //   PurchaseService.instance = StorePurchaseService();

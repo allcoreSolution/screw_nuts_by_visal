@@ -11,6 +11,7 @@ import '../dialogs/game_dialogs.dart';
 import '../widgets/box_celebration_overlay.dart';
 import '../widgets/broom_sweep_overlay.dart';
 import '../widgets/cartoon_icons.dart';
+import '../widgets/developer_credit_badge.dart';
 import '../widgets/drill_hole_overlay.dart';
 import '../widgets/hammer_smash_overlay.dart';
 import '../widgets/puzzle_board_canvas.dart';
@@ -178,10 +179,11 @@ class _GameScreenState extends State<GameScreen>
 
       final s = stackBox.size;
       final slotFallbackX = s.width * (0.14 + event.slotIndex * 0.24);
-      final start = centerInStack(
-        _toolboxKeys[event.slotIndex],
-        Offset(slotFallbackX, s.height * 0.16),
-      );
+      final slotBox = _toolboxKeys[event.slotIndex]?.currentContext?.findRenderObject() as RenderBox?;
+      final slotSize = (slotBox != null && slotBox.hasSize) ? slotBox.size : const Size(82, 76);
+      final start = (slotBox != null && slotBox.hasSize)
+          ? stackBox.globalToLocal(slotBox.localToGlobal(slotBox.size.center(Offset.zero)))
+          : Offset(slotFallbackX, s.height * 0.16);
       final target = centerInStack(
         _starBadgeKey,
         Offset(s.width - 38, 42),
@@ -196,6 +198,7 @@ class _GameScreenState extends State<GameScreen>
           StarBurstFlight(
             id: event.sequence,
             startPos: start,
+            boxSize: slotSize,
             targetPos: target,
             targetPercent: event.targetPercent,
           ),
@@ -223,6 +226,7 @@ class _GameScreenState extends State<GameScreen>
 
   void _onBroomAnimStatus(AnimationStatus status) {
     if (status == AnimationStatus.completed) {
+      SoundService.instance.stopBroom();
       if (mounted) {
         setState(() {
           _broomStartPos = null;
@@ -412,7 +416,13 @@ class _GameScreenState extends State<GameScreen>
     final active = state == AppLifecycleState.resumed;
     // Stay muted if another route covers this screen (TickerMode off).
     _ticker.muted = !active || !TickerMode.valuesOf(context).enabled;
-    if (active) _lastTick = Duration.zero;
+    if (active) {
+      _lastTick = Duration.zero;
+    } else {
+      SoundService.instance.stopDrill();
+      SoundService.instance.stopBroom();
+      SoundService.instance.stopLevelWin();
+    }
   }
 
   void _onTick(Duration elapsed) {
@@ -545,6 +555,7 @@ class _GameScreenState extends State<GameScreen>
     WidgetsBinding.instance.removeObserver(this);
     SoundService.instance.stopDrill();
     SoundService.instance.stopBroom();
+    SoundService.instance.stopLevelWin();
     if (!_hammerImpactCommitted && widget.store.pendingSmashPlateId != null) {
       _hammerImpactCommitted = true;
       widget.store.commitPendingHammerSmash(notify: false);
@@ -666,6 +677,7 @@ class _GameScreenState extends State<GameScreen>
                     starsEarned: widget.store.lastStars.clamp(1, 3),
                     onTapSkip: () {
                       if (_winCelebrationController.value >= 0.35) {
+                        SoundService.instance.playButtonTap();
                         _finishWinCelebrationAndShowDialog();
                       }
                     },
@@ -726,42 +738,48 @@ class _GameScreenState extends State<GameScreen>
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      key: Key('game_tier_badge_${widget.store.levelDef.tier.name}'),
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            widget.store.levelDef.tier.topColor,
-                            widget.store.levelDef.tier.bottomColor,
+                    Flexible(
+                      child: Container(
+                        key: Key('game_tier_badge_${widget.store.levelDef.tier.name}'),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              widget.store.levelDef.tier.topColor,
+                              widget.store.levelDef.tier.bottomColor,
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppTheme.outlineDark, width: 1.4),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              widget.store.levelDef.isBoss
+                                  ? Icons.workspace_premium_rounded
+                                  : widget.store.levelDef.tier.icon,
+                              size: 11,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: Text(
+                                widget.store.levelDef.isBoss
+                                    ? '${widget.store.levelDef.tier.label} BOSS'
+                                    : widget.store.levelDef.tier.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9.2,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.3,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppTheme.outlineDark, width: 1.4),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            widget.store.levelDef.isBoss
-                                ? Icons.workspace_premium_rounded
-                                : widget.store.levelDef.tier.icon,
-                            size: 11,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            widget.store.levelDef.isBoss
-                                ? '${widget.store.levelDef.tier.label} BOSS'
-                                : widget.store.levelDef.tier.label,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.4,
-                            ),
-                          ),
-                        ],
                       ),
                     ),
                     const SizedBox(width: 5),
@@ -783,7 +801,7 @@ class _GameScreenState extends State<GameScreen>
             ),
           ),
 
-          // Shop Cart Button
+          // 3D Shop Cart Button
           GestureDetector(
             key: const Key('shop_button'),
             onTap: () {
@@ -795,17 +813,51 @@ class _GameScreenState extends State<GameScreen>
               );
             },
             child: Container(
-              width: 42,
-              height: 40,
+              width: 44,
+              height: 42,
               decoration: BoxDecoration(
-                color: const Color(0xFFFFE066),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.outlineDark, width: 2),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFFEE80), Color(0xFFFFCA28)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: AppTheme.outlineDark, width: 2.2),
+                boxShadow: [
+                  const BoxShadow(
+                    color: Color(0xFFB37400),
+                    offset: Offset(0, 3.5),
+                    blurRadius: 0,
+                  ),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.16),
+                    offset: const Offset(0, 5),
+                    blurRadius: 6,
+                  ),
+                ],
               ),
-              child: const Icon(
-                Icons.shopping_cart_rounded,
-                color: Color(0xFFE53946),
-                size: 24,
+              child: Stack(
+                children: [
+                  Positioned(
+                    top: 2.5,
+                    left: 6,
+                    right: 6,
+                    height: 9,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ),
+                  const Center(
+                    child: Icon(
+                      Icons.shopping_cart_rounded,
+                      color: Color(0xFFE53946),
+                      size: 24,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -828,17 +880,19 @@ class _GameScreenState extends State<GameScreen>
   }
 
   Widget _buildToolboxesRow(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: Row(
-        children: [
-          for (int i = 0; i < widget.store.toolboxes.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
-            Expanded(
-              child: _buildToolboxSlot(context, widget.store.toolboxes[i]),
-            ),
+    return ClipRect(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 9),
+        child: Row(
+          children: [
+            for (int i = 0; i < widget.store.toolboxes.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: _buildToolboxSlot(context, widget.store.toolboxes[i]),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -862,36 +916,94 @@ class _GameScreenState extends State<GameScreen>
           child: Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [AppTheme.boosterYellowTop, AppTheme.boosterYellowBottom],
+                colors: [
+                  Color.lerp(AppTheme.boosterYellowTop, Colors.white, 0.16)!,
+                  AppTheme.boosterYellowTop,
+                  AppTheme.boosterYellowBottom,
+                ],
+                stops: const [0.0, 0.45, 1.0],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
               ),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.boosterYellowBorder, width: 2.4),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.boosterYellowBorder, width: 2.5),
               boxShadow: [
                 BoxShadow(
-                  color: AppTheme.boosterYellowBorder.withValues(alpha: 0.45),
-                  offset: const Offset(0, 3),
+                  color: Color.lerp(AppTheme.boosterYellowBorder, Colors.black, 0.18)!,
+                  offset: const Offset(0, 5.0),
+                  blurRadius: 0,
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.18),
+                  offset: const Offset(0, 7.0),
+                  blurRadius: 8,
                 ),
               ],
             ),
             child: Stack(
               children: [
-                const Center(
-                  child: Icon(
-                    Icons.add_rounded,
-                    size: 38,
-                    color: Color(0xFF6B5310),
+                // 3D glossy top highlight bar
+                Positioned(
+                  left: 7,
+                  right: 7,
+                  top: 3.5,
+                  height: 11,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.white.withValues(alpha: 0.52),
+                          Colors.white.withValues(alpha: 0.05),
+                        ],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                 ),
+                // 3D embossed '+' icon with subtle drop shadow
+                Center(
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Transform.translate(
+                        offset: const Offset(0, 1.8),
+                        child: Icon(
+                          Icons.add_rounded,
+                          size: 38,
+                          color: Colors.white.withValues(alpha: 0.42),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.add_rounded,
+                        size: 38,
+                        color: Color(0xFF6B5310),
+                      ),
+                    ],
+                  ),
+                ),
+                // Raised 3D green 'AD' pill badge
                 Positioned(
                   right: 5,
                   bottom: 5,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF43B929),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF56D431), Color(0xFF2DA81A)],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
                       borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFF19660E), width: 1.4),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0xFF19660E),
+                          offset: Offset(0, 1.8),
+                          blurRadius: 0,
+                        ),
+                      ],
                     ),
                     child: const Text(
                       'AD',
@@ -933,83 +1045,161 @@ class _GameScreenState extends State<GameScreen>
 
     final slotKey = _toolboxKeys.putIfAbsent(slot.index, () => GlobalKey());
     final p = slot.completionProgress.clamp(0.0, 1.0);
-    double scaleAnim = 1.0;
-    double opacityAnim = 1.0;
-    if (slot.isCompleting) {
-      if (p >= 0.36 && p <= 0.62) {
-        // Tactile lid-seal pop right as the 3D cover closes shut
-        final sealT = ((p - 0.36) / 0.26).clamp(0.0, 1.0);
-        scaleAnim = 1.0 + math.sin(sealT * math.pi) * 0.07;
-      } else if (p > 0.72) {
-        // Smooth exit shrink & fade as the completed box clears for the next color
-        final exitT = ((p - 0.72) / 0.28).clamp(0.0, 1.0);
-        scaleAnim = 1.0 - exitT * 0.32;
-        opacityAnim = (1.0 - ((p - 0.78) / 0.22).clamp(0.0, 1.0)).clamp(0.0, 1.0);
-      }
-    }
 
     return KeyedSubtree(
       key: slotKey,
-      child: Opacity(
-        opacity: opacityAnim,
-        child: Transform.scale(
-          scale: scaleAnim,
-          child: AspectRatio(
-            aspectRatio: 1.08,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: Container(
-                    padding: const EdgeInsets.all(5.5),
-                    decoration: BoxDecoration(
-                      color: color.fill,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: color.darkRim, width: 2.4),
-                      boxShadow: [
-                        BoxShadow(
-                          color: color.darkRim.withValues(alpha: 0.45),
-                          offset: const Offset(0, 3.5),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final slotW = constraints.maxWidth.isFinite && constraints.maxWidth > 0
+              ? constraints.maxWidth
+              : 86.0;
+
+          double translateX = 0.0;
+          double translateY = 0.0;
+          double rotation = 0.0;
+          double scaleX = 1.0;
+          double scaleY = 1.0;
+          double opacityAnim = 1.0;
+
+          if (slot.isCompleting) {
+            if (p >= 0.24 && p <= 0.44) {
+              // Beat 1-2: Tactile lid-seal pop right as the 3D cover snaps shut
+              final sealT = ((p - 0.24) / 0.20).clamp(0.0, 1.0);
+              final bump = math.sin(sealT * math.pi) * 0.068;
+              scaleX = 1.0 + bump;
+              scaleY = 1.0 - bump * 0.55;
+            } else if (p > ToolboxLidCover.starLiftOffT) {
+              // Beat 4: Filled closed box smoothly glides up-left, tilts & vanishes cleanly
+              final exitT = ((p - ToolboxLidCover.starLiftOffT) /
+                      (1.0 - ToolboxLidCover.starLiftOffT))
+                  .clamp(0.0, 1.0);
+              final exitEase = Curves.easeInCubic.transform(exitT);
+              translateX = -exitEase * (slotW * 0.28);
+              translateY = -exitEase * 18.0;
+              rotation = -exitEase * 0.14;
+              scaleX = 1.0 - exitEase * 0.36;
+              scaleY = 1.0 - exitEase * 0.36;
+              opacityAnim = (1.0 - ((p - 0.72) / 0.28).clamp(0.0, 1.0)).clamp(0.0, 1.0);
+            }
+          } else if (slot.isArriving) {
+            // Beat 5: New colored 3D toolbox slides in smoothly from the left conveyor!
+            if (slot.arrivalProgress <= 0.0) {
+              translateX = -(slotW * 1.18);
+              opacityAnim = 0.0;
+            } else {
+              final a = slot.arrivalProgress.clamp(0.0, 1.0);
+              final slideT = Curves.easeOutCubic.transform(a);
+              final settleT = a > 0.72 ? ((a - 0.72) / 0.28).clamp(0.0, 1.0) : 0.0;
+              final dockOvershoot = math.sin(settleT * math.pi) * 4.5;
+              final slideDist = slot.index == 0 ? slotW * 1.18 : slotW * 0.84;
+
+              translateX = -(1.0 - slideT) * slideDist + dockOvershoot;
+              translateY = -math.sin(slideT * math.pi) * 4.2;
+              rotation = -(1.0 - slideT) * 0.068;
+
+              final entryScale = 0.90 + 0.10 * slideT;
+              final cushionSquash = math.sin(settleT * math.pi) * 0.045;
+              scaleX = entryScale * (1.0 - cushionSquash);
+              scaleY = entryScale * (1.0 + cushionSquash);
+
+              // Slot 0 peeks in solidly from left screen edge; right slots fade smoothly into lane
+              opacityAnim = (slot.index == 0 ? a * 4.2 : a * 2.4).clamp(0.0, 1.0);
+            }
+          }
+
+          return Opacity(
+            opacity: opacityAnim,
+            child: Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..translateByDouble(translateX, translateY, 0.0, 1.0)
+                ..rotateZ(rotation)
+                ..scaleByDouble(scaleX, scaleY, 1.0, 1.0),
+              child: AspectRatio(
+                aspectRatio: 1.08,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: Container(
+                        padding: const EdgeInsets.all(5.5),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              Color.lerp(color.fill, Colors.white, 0.22)!,
+                              color.fill,
+                              Color.lerp(color.fill, color.darkRim, 0.22)!,
+                            ],
+                            stops: const [0.0, 0.5, 1.0],
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: color.darkRim, width: 2.5),
+                          boxShadow: [
+                            // Solid 3D extruded colored bottom wall
+                            BoxShadow(
+                              color: color.darkRim,
+                              offset: const Offset(0, 5.2),
+                              blurRadius: 0,
+                            ),
+                            // Soft ambient drop shadow beneath box
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.20),
+                              offset: const Offset(0, 7.5),
+                              blurRadius: 8,
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFECEFF3),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          // Top center hole (slot 0)
-                          _buildToolboxHole(color, filled: slot.filledCount >= 1),
-                          const SizedBox(height: 5),
-                          // Bottom two holes (slots 1 & 2)
-                          Row(
+                        child: Container(
+                          // Recessed 3D inner cavity with top inner shadow gradient
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFD5DCE4), Color(0xFFEDF1F6), Color(0xFFFFFFFF)],
+                              stops: [0.0, 0.28, 1.0],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: color.darkRim.withValues(alpha: 0.35),
+                              width: 1.4,
+                            ),
+                          ),
+                          child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              _buildToolboxHole(color, filled: slot.filledCount >= 2),
-                              const SizedBox(width: 9),
-                              _buildToolboxHole(color, filled: slot.filledCount >= 3),
+                              // Top center hole (slot 0)
+                              _buildToolboxHole(color, filled: slot.filledCount >= 1),
+                              const SizedBox(height: 5),
+                              // Bottom two holes (slots 1 & 2)
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  _buildToolboxHole(color, filled: slot.filledCount >= 2),
+                                  const SizedBox(width: 9),
+                                  _buildToolboxHole(color, filled: slot.filledCount >= 3),
+                                ],
+                              ),
                             ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
+                    if (slot.isCompleting)
+                      Positioned.fill(
+                        child: ToolboxLidCover(
+                          key: Key('toolbox_lid_${slot.index}'),
+                          color: color,
+                          progress: p,
+                        ),
+                      ),
+                  ],
                 ),
-                if (slot.isCompleting)
-                  Positioned.fill(
-                    child: ToolboxLidCover(
-                      key: Key('toolbox_lid_${slot.index}'),
-                      color: color,
-                      progress: p,
-                    ),
-                  ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -1022,13 +1212,24 @@ class _GameScreenState extends State<GameScreen>
       width: 17,
       height: 17,
       decoration: BoxDecoration(
-        color: AppTheme.holeEmpty,
         shape: BoxShape.circle,
+        gradient: RadialGradient(
+          center: const Alignment(0.25, 0.30),
+          radius: 0.90,
+          colors: [
+            AppTheme.holeEmpty,
+            Color.lerp(AppTheme.holeEmpty, AppTheme.holeInnerShadow, 0.72)!,
+          ],
+        ),
+        border: Border.all(
+          color: AppTheme.holeInnerShadow.withValues(alpha: 0.55),
+          width: 1.2,
+        ),
         boxShadow: [
           BoxShadow(
-            color: AppTheme.holeInnerShadow.withValues(alpha: 0.6),
-            blurRadius: 2,
-            offset: const Offset(0, 1),
+            color: Colors.white.withValues(alpha: 0.75),
+            offset: const Offset(0, 1.2),
+            blurRadius: 0.5,
           ),
         ],
       ),
@@ -1150,15 +1351,29 @@ class _GameScreenState extends State<GameScreen>
       return ScrewHeadWidget(color: screwColor, size: 22);
     }
     return Container(
-      width: 19,
-      height: 19,
+      width: 21,
+      height: 21,
       decoration: BoxDecoration(
-        color: AppTheme.holeEmpty,
         shape: BoxShape.circle,
-        border: Border.all(
-          color: AppTheme.holeInnerShadow.withValues(alpha: 0.55),
-          width: 1.5,
+        gradient: RadialGradient(
+          center: const Alignment(0.28, 0.32),
+          radius: 0.90,
+          colors: [
+            AppTheme.holeEmpty,
+            Color.lerp(AppTheme.holeEmpty, AppTheme.holeInnerShadow, 0.80)!,
+          ],
         ),
+        border: Border.all(
+          color: AppTheme.holeInnerShadow.withValues(alpha: 0.75),
+          width: 1.7,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.65),
+            offset: const Offset(0, 1.5),
+            blurRadius: 1,
+          ),
+        ],
       ),
     );
   }
@@ -1215,27 +1430,61 @@ class _GameScreenState extends State<GameScreen>
         clipBehavior: Clip.none,
         children: [
           Container(
-            width: 86,
+            width: 88,
             height: 60,
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [AppTheme.boosterYellowTop, AppTheme.boosterYellowBottom],
+                colors: [
+                  Color.lerp(AppTheme.boosterYellowTop, Colors.white, 0.16)!,
+                  AppTheme.boosterYellowTop,
+                  AppTheme.boosterYellowBottom,
+                ],
+                stops: const [0.0, 0.45, 1.0],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
               ),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.boosterYellowBorder, width: 2.2),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.boosterYellowBorder, width: 2.4),
               boxShadow: [
                 BoxShadow(
-                  color: AppTheme.boosterYellowBorder.withValues(alpha: 0.45),
-                  offset: const Offset(0, 3.5),
+                  color: Color.lerp(AppTheme.boosterYellowBorder, Colors.black, 0.20)!,
+                  offset: const Offset(0, 5.0),
+                  blurRadius: 0,
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.18),
+                  offset: const Offset(0, 7.0),
+                  blurRadius: 8,
                 ),
               ],
             ),
-            child: Center(child: icon),
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 8,
+                  right: 8,
+                  top: 3.5,
+                  height: 11,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.white.withValues(alpha: 0.50),
+                          Colors.white.withValues(alpha: 0.04),
+                        ],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+                Center(child: icon),
+              ],
+            ),
           ),
 
-          // Top-Right Badge: Green '+' if count == 0, White Number Pill if count > 0
+          // Raised 3D Top-Right Badge: Green '+' if count == 0, White Number Pill if count > 0
           Positioned(
             top: -8,
             right: -6,
@@ -1244,9 +1493,20 @@ class _GameScreenState extends State<GameScreen>
                     width: 26,
                     height: 26,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2CC84D),
-                      borderRadius: BorderRadius.circular(7),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF4BE064), Color(0xFF1EA83A)],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: const Color(0xFF145E24), width: 2),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0xFF145E24),
+                          offset: Offset(0, 2.2),
+                          blurRadius: 0,
+                        ),
+                      ],
                     ),
                     child: const Icon(Icons.add_rounded, color: Colors.white, size: 18),
                   )
@@ -1254,9 +1514,20 @@ class _GameScreenState extends State<GameScreen>
                     constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(7),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFFFFFFF), Color(0xFFE7ECF3)],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: AppTheme.outlineDark, width: 2),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0xFF8C96A6),
+                          offset: Offset(0, 2.2),
+                          blurRadius: 0,
+                        ),
+                      ],
                     ),
                     alignment: Alignment.center,
                     child: Text(
@@ -1379,14 +1650,32 @@ class _GameScreenState extends State<GameScreen>
           border: Border.all(color: const Color(0xFFD5C8AA)),
         ),
         alignment: Alignment.center,
-        child: const Text(
-          'AD BANNER SPACE — READY FOR ADMOB',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF8B8172),
-            letterSpacing: 0.8,
-          ),
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'AD BANNER SPACE — READY FOR ADMOB',
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF9C9282),
+                letterSpacing: 0.7,
+              ),
+            ),
+            SizedBox(height: 1),
+            Text(
+              'OnScrewNuts • $kDeveloperCreditText',
+              key: Key('game_developer_credit'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF5D4A35),
+                letterSpacing: 0.3,
+              ),
+            ),
+          ],
         ),
       ),
     );

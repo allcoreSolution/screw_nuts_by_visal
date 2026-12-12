@@ -1,37 +1,21 @@
-import 'dart:math' as math;
+﻿import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/game_models.dart';
 import '../theme/app_theme.dart';
-import 'advanced_levels.dart';
-import 'expert_levels.dart';
-import 'intermediate_levels.dart';
-import 'legend_levels.dart';
+import 'campaign_500_levels.dart';
 import 'level_builder_helpers.dart';
-import 'master_levels.dart';
 
-/// Generates handcrafted Easy (1-8), Intermediate (11-20), Advanced (21-35),
-/// Expert (36-55), Master (56-75), Legend (76-95), and endless deterministic
-/// levels (9-10, 96+) with a strict 3x-color-triplet guarantee.
+/// Generates all 500 structured campaign levels across 6 Vertical Tiers:
+/// - Beginner (1â€“50): handcrafted starter levels 1â€“8 + clean glass puzzles 9â€“50
+/// - Intermediate (51â€“120): handcrafted bottles/lotus/wood + remixes
+/// - Advanced (121â€“220): handcrafted royal gold/mandalas + remixes
+/// - Expert (221â€“320): handcrafted diyas/rangoli/monuments + remixes
+/// - Master (321â€“420): handcrafted Steel-on-Wood silhouettes + key locks
+/// - Legend (421â€“500): handcrafted Ice-Seal Legend + Grand Fusion up to Level 500
 class LevelGenerator {
   LevelGenerator._();
 
   static LevelDefinition generate(int levelNumber) {
-    if (IntermediateLevels.handles(levelNumber)) {
-      return IntermediateLevels.generate(levelNumber);
-    }
-    if (AdvancedLevels.handles(levelNumber)) {
-      return AdvancedLevels.generate(levelNumber);
-    }
-    if (ExpertLevels.handles(levelNumber)) {
-      return ExpertLevels.generate(levelNumber);
-    }
-    if (MasterLevels.handles(levelNumber)) {
-      return MasterLevels.generate(levelNumber);
-    }
-    if (LegendLevels.handles(levelNumber)) {
-      return LegendLevels.generate(levelNumber);
-    }
-
     switch (levelNumber) {
       case 1:
         return _level1Tutorial();
@@ -50,7 +34,7 @@ class LevelGenerator {
       case 8:
         return _level8RocketBlast();
       default:
-        return _proceduralLevel(levelNumber);
+        return Campaign500Levels.generateForCampaign(levelNumber);
     }
   }
 
@@ -721,246 +705,6 @@ class LevelGenerator {
       colorCount: 5,
       rewardCoins: 60,
       seed: 808,
-    );
-  }
-
-  /// Tier-aware deterministic levels for 9-35 (Easy/Medium/Hard) and 76+ (Endless Legend).
-  static LevelDefinition _proceduralLevel(int levelNumber) {
-    final tier = LevelTierInfo.forLevel(levelNumber);
-
-    int triplets;
-    int colorCount;
-    int plateCount;
-    int keyLockPairs = 0;
-    int frozenCount = 0;
-    bool includeAdvancedShapes = false;
-    bool isBoss = false;
-    int rewardCoins;
-
-    switch (tier) {
-      case LevelTier.easy:
-        triplets = 5 + (levelNumber == 10 ? 1 : 0);
-        colorCount = 5;
-        plateCount = 6;
-        rewardCoins = 60 + (levelNumber - 8) * 5;
-        break;
-
-      case LevelTier.medium:
-        final offset = levelNumber - 11; // 0..9
-        triplets = 6 + (offset ~/ 4); // 6..8
-        colorCount = offset < 5 ? 5 : 6;
-        plateCount = 7 + (offset % 2);
-        rewardCoins = 65 + offset * 3;
-        break;
-
-      case LevelTier.hard:
-        final offset = levelNumber - 21; // 0..14
-        triplets = 7 + (offset ~/ 5); // 7..9
-        colorCount = 6;
-        plateCount = 8 + (offset % 3); // 8..10
-        includeAdvancedShapes = true;
-        isBoss = levelNumber == 35;
-        rewardCoins = 80 + offset * 2 + (isBoss ? 25 : 0);
-        break;
-
-      case LevelTier.expert:
-        // Handled by ExpertLevels (36-55), fallback kept for safety
-        triplets = 10;
-        colorCount = 7;
-        plateCount = 10;
-        includeAdvancedShapes = true;
-        rewardCoins = 125;
-        break;
-
-      case LevelTier.master:
-        // Handled by MasterLevels (56-75), fallback kept for safety
-        triplets = 11;
-        colorCount = 7;
-        plateCount = 10;
-        keyLockPairs = 2;
-        includeAdvancedShapes = true;
-        rewardCoins = 140;
-        break;
-
-      case LevelTier.legend:
-        // Endless Legend scaling for 96+
-        final offset = math.max(0, levelNumber - 96);
-        triplets = (13 + (offset % 4)).clamp(13, 16); // 39..48 screws
-        colorCount = (offset % 3 == 0) ? 7 : 8;
-        plateCount = 12 + (offset % 3); // 12..14
-        keyLockPairs = 2 + (offset % 2); // 2..3
-        frozenCount = 5 + (offset % 4); // 5..8
-        includeAdvancedShapes = true;
-        isBoss = levelNumber % 10 == 0 || levelNumber % 10 == 5;
-        rewardCoins = (200 + (offset % 6) * 10 + (isBoss ? 40 : 0)).clamp(200, 300);
-        break;
-    }
-
-    final easyMedHardNames = [
-      'Crystal Maze',
-      'Neon Bolts',
-      'Prism Lock',
-      'Glass Cascade',
-      'Hyper Twist',
-      'Royal Vault',
-      'Sky Gears',
-      'Cobalt Spire',
-      'Emerald Cross',
-      'Ruby Lattice',
-    ];
-    final endlessLegendNames = [
-      'Astral Vault',
-      'Mythic Core',
-      'Infinity Forge',
-      'Sovereign Ring',
-      'Glacier Crown',
-      'Nebula Lock',
-      'Eternal Prism',
-      'Titan Sanctum',
-    ];
-
-    final name = tier == LevelTier.legend
-        ? endlessLegendNames[levelNumber % endlessLegendNames.length]
-        : easyMedHardNames[levelNumber % easyMedHardNames.length];
-
-    return _buildPatternLevel(
-      levelNumber: levelNumber,
-      name: name,
-      tier: tier,
-      seed: levelNumber * 1337 + 91,
-      plateCount: plateCount,
-      screwTriplets: triplets,
-      colorCount: colorCount,
-      rewardCoins: rewardCoins,
-      includeAdvancedShapes: includeAdvancedShapes,
-      keyLockPairs: keyLockPairs,
-      frozenCount: frozenCount,
-      isBoss: isBoss,
-    );
-  }
-
-  static LevelDefinition _buildPatternLevel({
-    required int levelNumber,
-    required String name,
-    required LevelTier tier,
-    required int seed,
-    required int plateCount,
-    required int screwTriplets,
-    required int colorCount,
-    required int rewardCoins,
-    bool includeAdvancedShapes = false,
-    int keyLockPairs = 0,
-    int frozenCount = 0,
-    bool isBoss = false,
-  }) {
-    final rng = math.Random(seed);
-    final plateColors = [
-      PlatePalette.greyBase,
-      PlatePalette.skyBlue,
-      PlatePalette.mintGreen,
-      PlatePalette.softPink,
-      PlatePalette.warmYellow,
-      PlatePalette.lavender,
-      PlatePalette.coral,
-      PlatePalette.teal,
-    ];
-
-    final shapes = [
-      PlateShapeType.roundedRect,
-      PlateShapeType.triangle,
-      PlateShapeType.arrow,
-      PlateShapeType.arc,
-      PlateShapeType.diamond,
-      if (includeAdvancedShapes) PlateShapeType.hexagon,
-      if (includeAdvancedShapes) PlateShapeType.cross,
-    ];
-
-    final totalScrews = screwTriplets * 3;
-    final effectivePlateCount = math.max(plateCount, (totalScrews / 3.4).ceil());
-
-    final plates = <PlateSpec>[];
-    for (int i = 0; i < effectivePlateCount; i++) {
-      final shape = i == 0
-          ? (includeAdvancedShapes ? PlateShapeType.hexagon : PlateShapeType.roundedRect)
-          : shapes[(i + rng.nextInt(shapes.length)) % shapes.length];
-      final angle = i == 0 ? 0.0 : (rng.nextDouble() - 0.5) * 1.8;
-      final cx = i == 0 ? 0.0 : (rng.nextDouble() - 0.5) * 104;
-      final cy = i == 0 ? 8.0 : (rng.nextDouble() - 0.5) * 116;
-
-      Size sz;
-      switch (shape) {
-        case PlateShapeType.roundedRect:
-          sz = i == 0 ? const Size(220, 110) : Size(138 + rng.nextDouble() * 44, 38);
-          break;
-        case PlateShapeType.arrow:
-          sz = Size(134 + rng.nextDouble() * 34, 38);
-          break;
-        case PlateShapeType.triangle:
-          sz = const Size(118, 112);
-          break;
-        case PlateShapeType.diamond:
-          sz = const Size(128, 128);
-          break;
-        case PlateShapeType.arc:
-          sz = const Size(182, 182);
-          break;
-        case PlateShapeType.circle:
-          sz = const Size(126, 126);
-          break;
-        case PlateShapeType.hexagon:
-          sz = i == 0 ? const Size(230, 224) : const Size(134, 130);
-          break;
-        case PlateShapeType.cross:
-          sz = const Size(156, 156);
-          break;
-        case PlateShapeType.ring:
-          sz = const Size(192, 192);
-          break;
-        case PlateShapeType.petal:
-          sz = const Size(64, 106);
-          break;
-        case PlateShapeType.pillBar:
-          sz = Size(148 + rng.nextDouble() * 44, 32);
-          break;
-        case PlateShapeType.flower:
-          sz = const Size(104, 104);
-          break;
-        case PlateShapeType.trapezoid:
-          sz = const Size(164, 112);
-          break;
-        case PlateShapeType.crescent:
-          sz = const Size(136, 56);
-          break;
-      }
-
-      plates.add(
-        PlateSpec(
-          id: 'p_${levelNumber}_$i',
-          shape: shape,
-          center: Offset(cx, cy),
-          size: sz,
-          initialAngle: angle,
-          layer: i,
-          color: plateColors[i % plateColors.length],
-          startAngle: rng.nextDouble() * math.pi,
-          sweepAngle: math.pi * 0.92,
-          arcThickness: 34,
-        ),
-      );
-    }
-
-    return LevelBuilderHelpers.buildFromBlueprint(
-      levelNumber: levelNumber,
-      name: name,
-      tier: tier,
-      plates: plates,
-      screwTriplets: screwTriplets,
-      colorCount: colorCount,
-      rewardCoins: rewardCoins,
-      seed: seed + 17,
-      keyLockPairs: keyLockPairs,
-      frozenCount: frozenCount,
-      isBoss: isBoss,
     );
   }
 }

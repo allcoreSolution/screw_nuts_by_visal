@@ -6,6 +6,7 @@ import '../../services/sound_service.dart';
 import '../../state/game_store.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/cartoon_icons.dart';
+import '../widgets/developer_credit_badge.dart';
 
 /// Simulated Rewarded Ad dialog (swappable 1-for-1 with Google Mobile Ads RewardedAd).
 class RewardedAdDialog extends StatefulWidget {
@@ -116,7 +117,11 @@ class PauseSettingsDialog extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const SizedBox(width: 28),
+                    const OnScrewNutsLogo(
+                      key: Key('pause_app_logo'),
+                      size: 36,
+                      showShadow: false,
+                    ),
                     const Expanded(
                       child: Text(
                         'PAUSED',
@@ -129,7 +134,10 @@ class PauseSettingsDialog extends StatelessWidget {
                       ),
                     ),
                     GestureDetector(
-                      onTap: () => Navigator.of(context).pop(),
+                      onTap: () {
+                        SoundService.instance.playButtonTap();
+                        Navigator.of(context).pop();
+                      },
                       child: const Icon(Icons.close_rounded, size: 28, color: Colors.grey),
                     ),
                   ],
@@ -137,14 +145,20 @@ class PauseSettingsDialog extends StatelessWidget {
                 const SizedBox(height: 16),
                 SwitchListTile(
                   value: store.soundEnabled,
-                  onChanged: store.toggleSound,
+                  onChanged: (v) {
+                    store.toggleSound(v);
+                    SoundService.instance.playButtonTap();
+                  },
                   title: const Text('Sound Effects', style: TextStyle(fontWeight: FontWeight.w700)),
                   secondary: const Icon(Icons.volume_up_rounded, color: AppTheme.outlineDark),
                   activeThumbColor: AppTheme.greenButtonTop,
                 ),
                 SwitchListTile(
                   value: store.hapticsEnabled,
-                  onChanged: store.toggleHaptics,
+                  onChanged: (v) {
+                    store.toggleHaptics(v);
+                    SoundService.instance.playButtonTap();
+                  },
                   title: const Text('Vibration', style: TextStyle(fontWeight: FontWeight.w700)),
                   secondary: const Icon(Icons.vibration_rounded, color: AppTheme.outlineDark),
                   activeThumbColor: AppTheme.greenButtonTop,
@@ -167,7 +181,7 @@ class PauseSettingsDialog extends StatelessWidget {
                   height: 40,
                   child: Builder(
                     builder: (_) {
-                      final unlockedLevels = store.getUnlockedLevelsList();
+                      final unlockedLevels = store.getUnlockedLevelsWindow(radius: 12);
                       return ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: unlockedLevels.length,
@@ -275,6 +289,11 @@ class PauseSettingsDialog extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+                const DeveloperCreditBadge(
+                  key: Key('pause_developer_credit'),
+                  variant: DeveloperCreditVariant.subtle,
+                  padding: EdgeInsets.only(top: 12),
                 ),
               ],
             ),
@@ -420,6 +439,7 @@ class LevelWinDialog extends StatelessWidget {
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: () async {
+                  SoundService.instance.playButtonTap();
                   final ok = await RewardedAdDialog.show(
                     context,
                     rewardLabel: '2X Coins (+$reward)',
@@ -466,6 +486,11 @@ class LevelWinDialog extends StatelessWidget {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
                 ),
               ),
+            ),
+            const DeveloperCreditBadge(
+              key: Key('win_developer_credit'),
+              variant: DeveloperCreditVariant.subtle,
+              padding: EdgeInsets.only(top: 12),
             ),
           ],
         ),
@@ -519,6 +544,7 @@ class LevelFailedDialog extends StatelessWidget {
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: () async {
+                  SoundService.instance.playButtonTap();
                   final ok = await RewardedAdDialog.show(
                     context,
                     rewardLabel: 'Clear Waiting Holes',
@@ -546,6 +572,7 @@ class LevelFailedDialog extends StatelessWidget {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () {
+                    SoundService.instance.playButtonTap();
                     store.reviveLevel(viaAd: false);
                     Navigator.of(context).pop();
                   },
@@ -577,6 +604,11 @@ class LevelFailedDialog extends StatelessWidget {
                   fontSize: 15,
                 ),
               ),
+            ),
+            const DeveloperCreditBadge(
+              key: Key('failed_developer_credit'),
+              variant: DeveloperCreditVariant.subtle,
+              padding: EdgeInsets.only(top: 6),
             ),
           ],
         ),

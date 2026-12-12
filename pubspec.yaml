@@ -1,5 +1,5 @@
 name: onscrewnuts
-description: "OnScrewNuts - 2D Physics Screw Sort & Glass Plate Puzzle Game."
+description: "OnScrewNuts - 2D Physics Screw Sort & Glass Plate Puzzle Game. Developed by Vishal Chauhan."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -61,6 +61,7 @@ flutter:
 
   assets:
     - assets/audio/
+    - assets/images/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

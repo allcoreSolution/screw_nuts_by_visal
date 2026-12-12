@@ -6,6 +6,7 @@ import '../../state/game_store.dart';
 import '../../theme/app_theme.dart';
 import '../screens/shop_screen.dart';
 import '../widgets/cartoon_icons.dart';
+import '../widgets/developer_credit_badge.dart';
 import 'game_dialogs.dart';
 
 /// Modal shown when tapping a locked level tile in Level Select.
@@ -236,6 +237,11 @@ class UnlockLevelDialog extends StatelessWidget {
                 ),
               ),
             ),
+            const DeveloperCreditBadge(
+              key: Key('unlock_level_developer_credit'),
+              variant: DeveloperCreditVariant.subtle,
+              padding: EdgeInsets.only(top: 2),
+            ),
           ],
         ),
       ),
@@ -438,6 +444,11 @@ class UnlockTierDialog extends StatelessWidget {
                   fontSize: 13,
                 ),
               ),
+            ),
+            const DeveloperCreditBadge(
+              key: Key('unlock_tier_developer_credit'),
+              variant: DeveloperCreditVariant.subtle,
+              padding: EdgeInsets.only(top: 2),
             ),
           ],
         ),

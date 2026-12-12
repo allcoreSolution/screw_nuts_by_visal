@@ -26,7 +26,8 @@ Path buildCartoonStarPath(Offset center, double outerRadius, {double innerRatio 
   return path;
 }
 
-/// Draws a single glossy 3D golden cartoon star with dark rim, warm gradient, and shine.
+/// Draws a single chunky 3D faceted golden cartoon star with bottom extrusion thickness,
+/// 5-arm pyramidal facet shading, glossy top specular shine, and dark brown-gold rim.
 void paintGlossyGoldenStar(
   Canvas canvas,
   Offset center,
@@ -41,22 +42,39 @@ void paintGlossyGoldenStar(
 
   final starPath = buildCartoonStarPath(Offset.zero, radius, innerRatio: 0.52);
 
-  // Soft drop shadow
+  // 1. Soft drop shadow underneath
   canvas.save();
-  canvas.translate(0, radius * 0.14);
+  canvas.translate(0, radius * 0.24);
   canvas.drawPath(
     starPath,
-    Paint()..color = const Color(0xFF6B3D00).withValues(alpha: 0.34 * opacity),
+    Paint()..color = const Color(0xFF4A2500).withValues(alpha: 0.30 * opacity),
   );
   canvas.restore();
 
-  // Warm golden gradient fill
+  // 2. Chunky 3D Extruded Bottom Rim (solid metallic gold thickness)
+  canvas.save();
+  canvas.translate(0, radius * 0.15);
+  canvas.drawPath(
+    starPath,
+    Paint()..color = const Color(0xFFB85E00).withValues(alpha: opacity),
+  );
+  canvas.drawPath(
+    starPath,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (radius * 0.14).clamp(1.4, 3.0)
+      ..strokeJoin = StrokeJoin.round
+      ..color = const Color(0xFF6B3700).withValues(alpha: opacity),
+  );
+  canvas.restore();
+
+  // 3. Main warm golden gradient body
   final fillPaint = Paint()
     ..shader = LinearGradient(
       colors: [
-        const Color(0xFFFFF394).withValues(alpha: opacity),
+        const Color(0xFFFFF6A3).withValues(alpha: opacity),
         const Color(0xFFFFCA28).withValues(alpha: opacity),
-        const Color(0xFFF5820B).withValues(alpha: opacity),
+        const Color(0xFFF07F08).withValues(alpha: opacity),
       ],
       stops: const [0.0, 0.48, 1.0],
       begin: Alignment.topCenter,
@@ -64,19 +82,50 @@ void paintGlossyGoldenStar(
     ).createShader(Rect.fromCircle(center: Offset.zero, radius: radius));
   canvas.drawPath(starPath, fillPaint);
 
-  // Inner specular highlight near top-left lobe
+  // 4. 5-Arm 3D Pyramidal Facet Shading (light vs shadow ridges radiating from center)
+  final innerR = radius * 0.52;
+  for (int i = 0; i < 5; i++) {
+    final tipAngle = -math.pi / 2 + i * (2 * math.pi / 5);
+    final leftAngle = tipAngle - math.pi / 5;
+    final rightAngle = tipAngle + math.pi / 5;
+    final tip = Offset(math.cos(tipAngle) * radius, math.sin(tipAngle) * radius);
+    final leftValley = Offset(math.cos(leftAngle) * innerR, math.sin(leftAngle) * innerR);
+    final rightValley = Offset(math.cos(rightAngle) * innerR, math.sin(rightAngle) * innerR);
+
+    final lightFacet = Path()
+      ..moveTo(0, 0)
+      ..lineTo(leftValley.dx, leftValley.dy)
+      ..lineTo(tip.dx, tip.dy)
+      ..close();
+    canvas.drawPath(
+      lightFacet,
+      Paint()..color = Colors.white.withValues(alpha: 0.24 * opacity),
+    );
+
+    final shadowFacet = Path()
+      ..moveTo(0, 0)
+      ..lineTo(tip.dx, tip.dy)
+      ..lineTo(rightValley.dx, rightValley.dy)
+      ..close();
+    canvas.drawPath(
+      shadowFacet,
+      Paint()..color = const Color(0xFFC45B00).withValues(alpha: 0.18 * opacity),
+    );
+  }
+
+  // 5. Crisp specular gloss dot near top-left ridge
   canvas.drawCircle(
-    Offset(-radius * 0.16, -radius * 0.24),
-    radius * 0.18,
-    Paint()..color = Colors.white.withValues(alpha: 0.65 * opacity),
+    Offset(-radius * 0.14, -radius * 0.24),
+    radius * 0.17,
+    Paint()..color = Colors.white.withValues(alpha: 0.72 * opacity),
   );
 
-  // Cartoon dark brown-gold outline
+  // 6. Cartoon dark brown-gold outline
   canvas.drawPath(
     starPath,
     Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = (radius * 0.14).clamp(1.4, 3.0)
+      ..strokeWidth = (radius * 0.13).clamp(1.4, 2.8)
       ..strokeJoin = StrokeJoin.round
       ..color = const Color(0xFF7A4406).withValues(alpha: opacity),
   );
@@ -85,15 +134,29 @@ void paintGlossyGoldenStar(
 }
 
 /// Animated 3D colored toolbox lid that drops & snaps over a full 3-screw box,
-/// showing the crossed wrench & screwdriver emblem and twinkling sparkles.
+/// pops 3 glossy golden stars in a triangle formation right on the lid,
+/// and hands them off seamlessly to [FlyingStarsOverlay] at [starLiftOffT].
 class ToolboxLidCover extends StatelessWidget {
   final ScrewColor color;
 
-  /// Normalized toolbox completion progress (0.0 -> 1.0).
-  /// 0.00..0.42: lid drops/snaps down onto box
-  /// 0.42..0.72: sealed bounce + sparkle flash while 3 stars pop out
-  /// 0.72..1.00: closed box stays sealed while shrinking out
+  /// Normalized toolbox completion progress (0.0 -> 1.0):
+  /// - 0.00..0.30: lid drops/snaps down onto box with wrench & screwdriver emblem
+  /// - 0.30..0.65: 3 golden stars pop onto the closed lid in triangle formation (1 top, 2 bottom)
+  /// - 0.65..1.00: static lid stars hand off to flying stars while closed box glides & vanishes out
   final double progress;
+
+  static const double lidSealT = 0.30;
+  static const double starLiftOffT = 0.65;
+
+  /// Relative triangle positions (0..1 of lid width/height) matching the 3 screw holes:
+  /// Star 0 = top-center, Star 1 = bottom-left, Star 2 = bottom-right.
+  static const List<Offset> triangleAnchors = [
+    Offset(0.50, 0.29),
+    Offset(0.29, 0.59),
+    Offset(0.71, 0.59),
+  ];
+
+  static const List<double> _starAppearStarts = [0.31, 0.38, 0.45];
 
   const ToolboxLidCover({
     super.key,
@@ -103,15 +166,30 @@ class ToolboxLidCover extends StatelessWidget {
 
   /// Compute lid descent factor (0 = open above, 1 = fully closed over box).
   static double lidCloseFraction(double progress) {
-    final t = (progress / 0.42).clamp(0.0, 1.0);
+    final t = (progress / lidSealT).clamp(0.0, 1.0);
     return Curves.easeOutBack.transform(t).clamp(0.0, 1.08);
   }
 
-  /// Compute impact flash intensity right as the lid seals at progress ~= 0.42.
+  /// Compute impact flash intensity right as the lid seals at progress ~= 0.30.
   static double sealFlash(double progress) {
-    if (progress < 0.36 || progress > 0.66) return 0.0;
-    final t = ((progress - 0.36) / 0.30).clamp(0.0, 1.0);
+    if (progress < 0.24 || progress > 0.46) return 0.0;
+    final t = ((progress - 0.24) / 0.22).clamp(0.0, 1.0);
     return math.sin(t * math.pi).clamp(0.0, 1.0);
+  }
+
+  /// Scale of star [starIndex] (0=top, 1=bottom-left, 2=bottom-right) sitting on the lid.
+  /// Returns 0 before its staggered pop-in or once handed off to [FlyingStarsOverlay] at 0.65.
+  static double lidStarScale(int starIndex, double progress) {
+    if (progress < _starAppearStarts[starIndex] || progress >= starLiftOffT) {
+      return 0.0;
+    }
+    final localT = ((progress - _starAppearStarts[starIndex]) / 0.16).clamp(0.0, 1.0);
+    // Elastic pop-in followed by gentle celebratory shimmer pulse before lift-off
+    final pop = Curves.elasticOut.transform(localT);
+    final shimmer = localT >= 1.0
+        ? 1.0 + math.sin((progress - _starAppearStarts[starIndex] - 0.16) * 28.0) * 0.05
+        : 1.0;
+    return (pop * shimmer).clamp(0.0, 1.25);
   }
 
   @override
@@ -125,7 +203,7 @@ class ToolboxLidCover extends StatelessWidget {
         color: color,
         closeT: closeT,
         flash: flash,
-        sparklePhase: p,
+        progress: p,
       ),
       child: const SizedBox.expand(),
     );
@@ -136,13 +214,13 @@ class _ToolboxLidPainter extends CustomPainter {
   final ScrewColor color;
   final double closeT;
   final double flash;
-  final double sparklePhase;
+  final double progress;
 
   const _ToolboxLidPainter({
     required this.color,
     required this.closeT,
     required this.flash,
-    required this.sparklePhase,
+    required this.progress,
   });
 
   @override
@@ -214,11 +292,15 @@ class _ToolboxLidPainter extends CustomPainter {
         ..color = color.darkRim.withValues(alpha: lidOpacity),
     );
 
-    // Center crossed Wrench & Screwdriver emblem (matches Screenshot 2!)
+    // Center crossed Wrench & Screwdriver emblem (dims softly into watermark when 3 stars pop in!)
     final cx = size.width * 0.5;
     final cy = size.height * 0.46;
     final emblemR = math.min(size.width, size.height) * 0.24;
-    final emblemColor = Colors.white.withValues(alpha: 0.92 * lidOpacity);
+    final starCoverFade = progress >= ToolboxLidCover.lidSealT && progress < ToolboxLidCover.starLiftOffT
+        ? ((progress - ToolboxLidCover.lidSealT) / 0.14).clamp(0.0, 1.0)
+        : 0.0;
+    final emblemOpacity = (0.92 - starCoverFade * 0.64).clamp(0.26, 0.92);
+    final emblemColor = Colors.white.withValues(alpha: emblemOpacity * lidOpacity);
 
     canvas.save();
     canvas.translate(cx, cy);
@@ -295,7 +377,7 @@ class _ToolboxLidPainter extends CustomPainter {
 
     canvas.restore();
 
-    // 4 crisp twinkling diamond sparkles around emblem (matching Screenshot 2)
+    // 4 crisp twinkling diamond sparkles around emblem
     final sparkAlpha = (0.55 + flash * 0.45) * lidOpacity;
     final sparkPositions = [
       Offset(cx - emblemR * 1.38, cy + emblemR * 0.22),
@@ -304,7 +386,7 @@ class _ToolboxLidPainter extends CustomPainter {
       Offset(cx + emblemR * 1.02, cy - emblemR * 0.78),
     ];
     for (int i = 0; i < sparkPositions.length; i++) {
-      final pulse = 0.65 + 0.35 * math.sin((sparklePhase * 12.0) + i * 1.6);
+      final pulse = 0.65 + 0.35 * math.sin((progress * 14.0) + i * 1.6);
       final sr = (i < 2 ? 4.8 : 3.2) * pulse;
       _drawFourPointSparkle(
         canvas,
@@ -320,6 +402,79 @@ class _ToolboxLidPainter extends CustomPainter {
         topRect,
         Paint()..color = Colors.white.withValues(alpha: flash * 0.42),
       );
+    }
+
+    // Beat 2 (0.31..0.65): 3 glossy 3D golden stars pop right onto the closed lid in triangle formation!
+    final starBaseR = math.min(size.width, size.height) * 0.195;
+    const starTilts = [0.0, -0.10, 0.10];
+    for (int i = 0; i < 3; i++) {
+      final sScale = ToolboxLidCover.lidStarScale(i, progress);
+      if (sScale <= 0.01) continue;
+      final anchor = ToolboxLidCover.triangleAnchors[i];
+      final starCenter = Offset(size.width * anchor.dx, size.height * anchor.dy);
+
+      // Subtle pop burst sparkles right as each star appears
+      final popAge = (progress - ToolboxLidCover._starAppearStarts[i]) / 0.16;
+      if (popAge > 0.0 && popAge < 1.0) {
+        final ringR = starBaseR * (0.9 + popAge * 0.85);
+        final ringAlpha = (1.0 - popAge).clamp(0.0, 1.0) * 0.8;
+        for (int k = 0; k < 4; k++) {
+          final a = k * (math.pi / 2) + math.pi / 4;
+          final spPos = starCenter + Offset(math.cos(a) * ringR, math.sin(a) * ringR);
+          _drawFourPointSparkle(
+            canvas,
+            spPos,
+            3.5 * (1.0 - popAge * 0.5),
+            const Color(0xFFFFF3A1).withValues(alpha: ringAlpha),
+          );
+        }
+      }
+
+      paintGlossyGoldenStar(
+        canvas,
+        starCenter,
+        starBaseR * sScale,
+        rotation: starTilts[i],
+      );
+    }
+
+    // Beat 4 (0.65..1.00): Soft cartoon puff & golden sparkle dissolve as filled box vanishes
+    if (progress >= ToolboxLidCover.starLiftOffT) {
+      final exitT =
+          ((progress - ToolboxLidCover.starLiftOffT) / (1.0 - ToolboxLidCover.starLiftOffT))
+              .clamp(0.0, 1.0);
+      final dissolveFlash = math.sin(exitT * math.pi).clamp(0.0, 1.0);
+      if (dissolveFlash > 0.01) {
+        canvas.drawRRect(
+          topRect,
+          Paint()..color = Colors.white.withValues(alpha: dissolveFlash * 0.26),
+        );
+      }
+      final puffAlpha = (1.0 - exitT).clamp(0.0, 1.0);
+      if (puffAlpha > 0.02) {
+        final baseRadius = math.min(size.width, size.height) * 0.36;
+        for (int k = 0; k < 6; k++) {
+          final angle = k * (math.pi / 3.0) + exitT * 0.45;
+          final dist = baseRadius * (0.55 + exitT * 0.95);
+          final pos = Offset(cx + math.cos(angle) * dist, cy + math.sin(angle) * dist);
+          // Soft cartoon cloud puff dot
+          canvas.drawCircle(
+            pos,
+            (4.8 - exitT * 2.4).clamp(1.2, 5.0),
+            Paint()..color = Colors.white.withValues(alpha: puffAlpha * 0.60),
+          );
+          // Accompanying golden sparkle
+          _drawFourPointSparkle(
+            canvas,
+            Offset(
+              cx + math.cos(angle + 0.3) * (dist * 1.12),
+              cy + math.sin(angle + 0.3) * (dist * 1.12),
+            ),
+            (4.6 * puffAlpha).clamp(1.0, 4.6),
+            const Color(0xFFFFE57F).withValues(alpha: puffAlpha * 0.9),
+          );
+        }
+      }
     }
 
     canvas.restore();
@@ -341,7 +496,7 @@ class _ToolboxLidPainter extends CustomPainter {
       old.color != color ||
       old.closeT != closeT ||
       old.flash != flash ||
-      old.sparklePhase != sparklePhase;
+      old.progress != progress;
 }
 
 /// Top-right Star Progress Badge with bottom-to-top golden fill (0% -> 100%),
@@ -437,27 +592,44 @@ class _StarProgressBadgePainter extends CustomPainter {
       );
     }
 
-    // Soft drop shadow
+    // Soft drop shadow + chunky 3D extruded medal base
     canvas.save();
-    canvas.translate(0, 2.2);
+    canvas.translate(0, 4.6);
     canvas.drawPath(
       starPath,
-      Paint()..color = const Color(0xFF2B241C).withValues(alpha: 0.30),
+      Paint()..color = const Color(0xFF2B241C).withValues(alpha: 0.26),
     );
     canvas.restore();
 
-    // Unfilled silver-grey star body
+    canvas.save();
+    canvas.translate(0, 3.0);
+    canvas.drawPath(
+      starPath,
+      Paint()..color = isFull ? const Color(0xFFB36000) : const Color(0xFF636A75),
+    );
+    canvas.drawPath(
+      starPath,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.6
+        ..strokeJoin = StrokeJoin.round
+        ..color = AppTheme.outlineDark,
+    );
+    canvas.restore();
+
+    // Unfilled 3D silver-grey star body
     canvas.drawPath(
       starPath,
       Paint()
         ..shader = const LinearGradient(
-          colors: [Color(0xFFB5BAC3), Color(0xFF8C929D)],
+          colors: [Color(0xFFC8CDD6), Color(0xFF9EA4AE), Color(0xFF7E8591)],
+          stops: [0.0, 0.55, 1.0],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ).createShader(Offset.zero & size),
     );
 
-    // Clipped bottom-to-top golden liquid fill (matches Screenshots 1 & 2!)
+    // Clipped bottom-to-top golden liquid fill + 3D gloss dome
     if (fillFraction > 0.005) {
       canvas.save();
       canvas.clipPath(starPath);
@@ -472,7 +644,7 @@ class _StarProgressBadgePainter extends CustomPainter {
         fillRect,
         Paint()
           ..shader = const LinearGradient(
-            colors: [Color(0xFFFFEC6E), Color(0xFFFFBE1A), Color(0xFFF28B0C)],
+            colors: [Color(0xFFFFF27A), Color(0xFFFFBE1A), Color(0xFFEB7D05)],
             stops: [0.0, 0.5, 1.0],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -485,13 +657,22 @@ class _StarProgressBadgePainter extends CustomPainter {
           Offset(0, fillTopY + 1.0),
           Offset(size.width, fillTopY + 1.0),
           Paint()
-            ..color = Colors.white.withValues(alpha: 0.65)
-            ..strokeWidth = 2.0,
+            ..color = Colors.white.withValues(alpha: 0.72)
+            ..strokeWidth = 2.2,
         );
       }
 
       canvas.restore();
     }
+
+    // Upper-left 3D glass shine highlight across star badge
+    canvas.save();
+    canvas.clipPath(starPath);
+    canvas.drawOval(
+      Rect.fromLTWH(size.width * 0.14, size.height * 0.08, size.width * 0.44, size.height * 0.22),
+      Paint()..color = Colors.white.withValues(alpha: 0.34),
+    );
+    canvas.restore();
 
     // Crisp dark cartoon outline
     canvas.drawPath(
@@ -526,31 +707,43 @@ class _StarProgressBadgePainter extends CustomPainter {
       old.isFull != isFull;
 }
 
-/// Active state of a single 3-star burst flying from a completed toolbox to the Star Badge.
+/// Active state of a single 3-star burst lifting off from the exact triangle
+/// star positions on a completed toolbox lid and flying to the Star Badge.
 class StarBurstFlight {
   final int id;
   final Offset startPos;
+  final Size boxSize;
   final Offset targetPos;
   final int targetPercent;
 
-  /// Elapsed time in seconds since this burst launched.
+  /// Elapsed time in seconds since this burst lifted off from the closed lid.
   double elapsed = 0.0;
 
   /// Tracks which of the 3 stars have already triggered their landing callback.
   final List<bool> landed = [false, false, false];
 
   static const double totalDuration = 0.88;
-  static const List<double> starDelays = [0.0, 0.11, 0.22];
-  static const double singleStarFlight = 0.64;
+  static const List<double> starDelays = [0.0, 0.09, 0.18];
+  static const double singleStarFlight = 0.66;
 
   StarBurstFlight({
     required this.id,
     required this.startPos,
+    this.boxSize = const Size(82, 76),
     required this.targetPos,
     required this.targetPercent,
   });
 
   bool get isFinished => elapsed >= totalDuration;
+
+  /// Exact initial screen center of star [i] matching its triangle position on [ToolboxLidCover].
+  Offset starOrigin(int i) {
+    final anchor = ToolboxLidCover.triangleAnchors[i];
+    return Offset(
+      startPos.dx + (anchor.dx - 0.5) * boxSize.width,
+      startPos.dy + (anchor.dy - 0.5) * boxSize.height,
+    );
+  }
 
   /// Normalized flight progress (0..1) for star index [i] (0, 1, or 2).
   double starProgress(int i) {
@@ -560,27 +753,27 @@ class StarBurstFlight {
 
   /// Screen position of star [i] at normalized progress [t] (0..1).
   Offset starPosition(int i, double t) {
-    // Phase 1 (0..0.24): Pop upward above the completed box with horizontal fan-out
-    // Phase 2 (0.24..1.0): Curved Bezier flight right into the top-right Star Badge
-    final fanX = (i - 1) * 20.0;
-    final popPeak = startPos + Offset(fanX, -28.0 - (i == 1 ? 10.0 : 0.0));
+    // Seamless lift-off directly from the triangle spot on the closed box lid!
+    final origin = starOrigin(i);
+    final fanX = (i == 0 ? 0.0 : (i == 1 ? -14.0 : 14.0));
+    final liftPeak = origin + Offset(fanX, -22.0);
 
-    if (t < 0.24) {
-      final p = Curves.easeOutBack.transform((t / 0.24).clamp(0.0, 1.0));
-      return Offset.lerp(startPos + Offset(fanX * 0.3, -4.0), popPeak, p)!;
+    if (t < 0.20) {
+      final p = Curves.easeOutCubic.transform((t / 0.20).clamp(0.0, 1.0));
+      return Offset.lerp(origin, liftPeak, p)!;
     }
 
-    final u = Curves.easeInOutCubic.transform(((t - 0.24) / 0.76).clamp(0.0, 1.0));
-    final mid = Offset.lerp(popPeak, targetPos, 0.48)!;
-    // Gentle graceful upward-right curve matching Screenshot 1
+    final u = Curves.easeInOutCubic.transform(((t - 0.20) / 0.80).clamp(0.0, 1.0));
+    final mid = Offset.lerp(liftPeak, targetPos, 0.48)!;
+    // Graceful upward-right Bezier curve directly into top-right Star Badge
     final ctrl = Offset(
       mid.dx + (i - 1) * 14.0,
-      math.min(popPeak.dy, targetPos.dy) - 24.0 - i * 8.0,
+      math.min(liftPeak.dy, targetPos.dy) - 22.0 - i * 8.0,
     );
     final inv = 1.0 - u;
     return Offset(
-      inv * inv * popPeak.dx + 2 * inv * u * ctrl.dx + u * u * targetPos.dx,
-      inv * inv * popPeak.dy + 2 * inv * u * ctrl.dy + u * u * targetPos.dy,
+      inv * inv * liftPeak.dx + 2 * inv * u * ctrl.dx + u * u * targetPos.dx,
+      inv * inv * liftPeak.dy + 2 * inv * u * ctrl.dy + u * u * targetPos.dy,
     );
   }
 }
@@ -611,17 +804,23 @@ class _FlyingStarsPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     for (final flight in flights) {
+      final baseR = math.min(flight.boxSize.width, flight.boxSize.height) * 0.195;
+      const startTilts = [0.0, -0.10, 0.10];
+
       for (int i = 0; i < 3; i++) {
+        // Before a star's staggered lift-off delay, keep it resting seamlessly at its lid origin
+        // (so there is zero blink/disappearance between lid hand-off and flight!)
         final rawT = (flight.elapsed - StarBurstFlight.starDelays[i]) /
             StarBurstFlight.singleStarFlight;
-        if (rawT < 0.0 || rawT > 1.0) continue;
+        if (rawT > 1.0) continue;
 
-        final pos = flight.starPosition(i, rawT);
+        final clampedT = rawT.clamp(0.0, 1.0);
+        final pos = flight.starPosition(i, clampedT);
 
-        // Sparkle trail behind the star during flight
-        if (rawT > 0.16 && rawT < 0.96) {
+        // Sparkle trail behind the star once flying
+        if (rawT > 0.12 && rawT < 0.96) {
           for (int k = 1; k <= 3; k++) {
-            final trailT = (rawT - k * 0.055).clamp(0.0, 1.0);
+            final trailT = (clampedT - k * 0.055).clamp(0.0, 1.0);
             final trailPos = flight.starPosition(i, trailT);
             final trailAlpha = (0.55 - k * 0.15).clamp(0.0, 1.0);
             canvas.drawCircle(
@@ -632,24 +831,26 @@ class _FlyingStarsPainter extends CustomPainter {
           }
         }
 
-        // Scale: pop in quickly, full size mid-flight, shrink slightly on landing
+        // Scale starts at exact lid star size (1.0), pulses up on lift-off, settles on landing
         double scale;
-        if (rawT < 0.18) {
-          scale = Curves.easeOutBack.transform((rawT / 0.18).clamp(0.0, 1.0)) * 1.12;
+        if (rawT <= 0.0) {
+          scale = 1.0;
+        } else if (rawT < 0.22) {
+          scale = 1.0 + math.sin((rawT / 0.22) * math.pi) * 0.16;
         } else if (rawT > 0.85) {
           final landT = ((rawT - 0.85) / 0.15).clamp(0.0, 1.0);
-          scale = 1.05 - landT * 0.35;
+          scale = 1.04 - landT * 0.34;
         } else {
-          scale = 1.08;
+          scale = 1.06;
         }
 
-        final spin = (i - 1) * 0.25 + rawT * math.pi * 1.35;
+        final spin = startTilts[i] + clampedT * math.pi * 1.25;
         final opacity = rawT > 0.92 ? (1.0 - (rawT - 0.92) / 0.08).clamp(0.0, 1.0) : 1.0;
 
         paintGlossyGoldenStar(
           canvas,
           pos,
-          14.5 * scale,
+          baseR * scale,
           rotation: spin,
           opacity: opacity,
         );
