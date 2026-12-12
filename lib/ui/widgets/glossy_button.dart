@@ -128,25 +128,23 @@ class _GlossyButtonState extends State<GlossyButton> {
                       ),
                     ),
                     Center(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (widget.icon != null) ...[
-                            Icon(widget.icon, color: Colors.white, size: widget.fontSize + 6),
-                            const SizedBox(width: 6),
-                          ],
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: OutlinedGameText(
-                                widget.label,
-                                fontSize: widget.fontSize,
-                                strokeWidth: 3.4,
-                              ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (widget.icon != null) ...[
+                              Icon(widget.icon, color: Colors.white, size: widget.fontSize + 6),
+                              const SizedBox(width: 6),
+                            ],
+                            OutlinedGameText(
+                              widget.label,
+                              fontSize: widget.fontSize,
+                              strokeWidth: 3.4,
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],

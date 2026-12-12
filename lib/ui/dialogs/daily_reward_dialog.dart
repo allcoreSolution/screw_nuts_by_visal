@@ -296,7 +296,7 @@ class DailyRewardDialog extends StatelessWidget {
             ),
           ),
         Container(
-          height: 102,
+          constraints: const BoxConstraints(minHeight: 102),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: outerGrad,
@@ -345,39 +345,47 @@ class DailyRewardDialog extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Center(
-                    child: Text(
-                      'DAY $day',
-                      style: TextStyle(
-                        fontSize: 12.2,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        letterSpacing: 0.3,
-                        shadows: [
-                          Shadow(color: pillStroke, offset: const Offset(-1, -1)),
-                          Shadow(color: pillStroke, offset: const Offset(1, -1)),
-                          Shadow(color: pillStroke, offset: const Offset(-1, 1)),
-                          Shadow(color: pillStroke, offset: const Offset(1, 1)),
-                          Shadow(color: pillStroke, offset: const Offset(0, 1.5)),
-                        ],
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'DAY $day',
+                        style: TextStyle(
+                          fontSize: 12.2,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                          letterSpacing: 0.3,
+                          shadows: [
+                            Shadow(color: pillStroke, offset: const Offset(-1, -1)),
+                            Shadow(color: pillStroke, offset: const Offset(1, -1)),
+                            Shadow(color: pillStroke, offset: const Offset(-1, 1)),
+                            Shadow(color: pillStroke, offset: const Offset(1, 1)),
+                            Shadow(color: pillStroke, offset: const Offset(0, 1.5)),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
+                const SizedBox(height: 3),
 
                 // Center 3D Icon (Glossy Green Checkmark Circle OR Chunky 3D Star Coin)
                 if (claimed)
                   const _GlossyCheckCircle(size: 38)
                 else
                   const CoinIcon(size: 36),
+                const SizedBox(height: 3),
 
                 // Bottom Bold Dark-Brown Reward Amount
-                Text(
-                  '$amount',
-                  style: const TextStyle(
-                    fontSize: 17.5,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF4D2405),
-                    height: 1.0,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$amount',
+                    style: const TextStyle(
+                      fontSize: 17.5,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF4D2405),
+                      height: 1.0,
+                    ),
                   ),
                 ),
               ],
@@ -412,8 +420,8 @@ class DailyRewardDialog extends StatelessWidget {
           ),
         ),
         Container(
-          width: 214,
-          height: 108,
+          constraints: const BoxConstraints(minHeight: 108, maxWidth: 214),
+          width: double.infinity,
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: claimed
@@ -490,6 +498,7 @@ class DailyRewardDialog extends StatelessWidget {
                 ),
 
                 // Side-by-side 3D Coin + Hammer (or Checkmark if claimed)
+                const SizedBox(height: 4),
                 if (claimed)
                   const _GlossyCheckCircle(size: 40)
                 else
@@ -501,15 +510,19 @@ class DailyRewardDialog extends StatelessWidget {
                       HammerBoosterIcon(size: 40),
                     ],
                   ),
+                const SizedBox(height: 4),
 
                 // Bold 500 label
-                Text(
-                  '$amount',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF4D2405),
-                    height: 1.0,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$amount',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF4D2405),
+                      height: 1.0,
+                    ),
                   ),
                 ),
               ],
@@ -540,12 +553,17 @@ class _DailyRewardRibbonHeader extends StatelessWidget {
           // Crisp golden-yellow 3D outlined 'DAILY REWARD' title inside the blue ribbon
           const Positioned(
             top: 23,
-            child: OutlinedGameText(
-              'DAILY REWARD',
-              fontSize: 23,
-              fillColor: Color(0xFFFFE53B),
-              strokeColor: Color(0xFF6B2800),
-              strokeWidth: 4.5,
+            left: 24,
+            right: 24,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: OutlinedGameText(
+                'DAILY REWARD',
+                fontSize: 23,
+                fillColor: Color(0xFFFFE53B),
+                strokeColor: Color(0xFF6B2800),
+                strokeWidth: 4.5,
+              ),
             ),
           ),
         ],

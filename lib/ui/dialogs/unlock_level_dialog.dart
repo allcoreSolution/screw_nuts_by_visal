@@ -42,49 +42,54 @@ class UnlockLevelDialog extends StatelessWidget {
 
     return Dialog(
       backgroundColor: Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
         side: const BorderSide(color: AppTheme.outlineDark, width: 2.6),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Tier Badge + Close button
-            Row(
-              children: [
-                const SizedBox(width: 28),
-                Expanded(
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [tier.topColor, tier.bottomColor],
-                        ),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppTheme.outlineDark, width: 1.8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(tier.icon, color: Colors.white, size: 14),
-                          const SizedBox(width: 4),
-                          Text(
-                            def.isBoss ? '${tier.label} BOSS' : '${tier.label} TIER',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.4,
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Tier Badge + Close button
+              Row(
+                children: [
+                  const SizedBox(width: 28),
+                  Expanded(
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [tier.topColor, tier.bottomColor],
                             ),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppTheme.outlineDark, width: 1.8),
                           ),
-                        ],
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(tier.icon, color: Colors.white, size: 14),
+                              const SizedBox(width: 4),
+                              Text(
+                                def.isBoss ? '${tier.label} BOSS' : '${tier.label} TIER',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
                 GestureDetector(
                   key: const Key('unlock_level_close_btn'),
                   onTap: () {
@@ -120,11 +125,14 @@ class UnlockLevelDialog extends StatelessWidget {
             ),
             const SizedBox(height: 10),
 
-            OutlinedGameText(
-              'UNLOCK LEVEL $level',
-              fontSize: 21,
-              fillColor: AppTheme.boosterYellowTop,
-              strokeWidth: 3.4,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: OutlinedGameText(
+                'UNLOCK LEVEL $level',
+                fontSize: 21,
+                fillColor: AppTheme.boosterYellowTop,
+                strokeWidth: 3.4,
+              ),
             ),
             const SizedBox(height: 2),
             Text(
@@ -164,9 +172,12 @@ class UnlockLevelDialog extends StatelessWidget {
                   }
                 },
                 icon: const Icon(Icons.ondemand_video_rounded, size: 22),
-                label: const Text(
-                  'FREE UNLOCK (AD)',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'FREE UNLOCK (AD)',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                  ),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.greenButtonTop,
@@ -204,11 +215,14 @@ class UnlockLevelDialog extends StatelessWidget {
                   }
                 },
                 icon: const CoinIcon(size: 22),
-                label: Text(
-                  hasEnoughCoins
-                      ? 'UNLOCK ($cost COINS)'
-                      : 'NEED ${cost - store.coins} MORE • SHOP',
-                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    hasEnoughCoins
+                        ? 'UNLOCK ($cost COINS)'
+                        : 'NEED ${cost - store.coins} MORE • SHOP',
+                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
+                  ),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor:
@@ -244,6 +258,7 @@ class UnlockLevelDialog extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -281,13 +296,15 @@ class UnlockTierDialog extends StatelessWidget {
 
     return Dialog(
       backgroundColor: Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
         side: const BorderSide(color: AppTheme.outlineDark, width: 2.6),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-        child: Column(
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
@@ -335,11 +352,14 @@ class UnlockTierDialog extends StatelessWidget {
             ),
             const SizedBox(height: 10),
 
-            OutlinedGameText(
-              'UNLOCK ${tier.label} TIER',
-              fontSize: 21,
-              fillColor: tier.topColor,
-              strokeWidth: 3.4,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: OutlinedGameText(
+                'UNLOCK ${tier.label} TIER',
+                fontSize: 21,
+                fillColor: tier.topColor,
+                strokeWidth: 3.4,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
@@ -371,9 +391,12 @@ class UnlockTierDialog extends StatelessWidget {
                     }
                   },
                   icon: const Icon(Icons.ondemand_video_rounded, size: 22),
-                  label: Text(
-                    'START LEVEL ${tier.startLevel} (FREE AD)',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'START LEVEL ${tier.startLevel} (FREE AD)',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+                    ),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.greenButtonTop,
@@ -412,11 +435,14 @@ class UnlockTierDialog extends StatelessWidget {
                   }
                 },
                 icon: const CoinIcon(size: 22),
-                label: Text(
-                  hasCoinsForFull
-                      ? 'ALL $levelCount LEVELS ($fullCost COINS)'
-                      : 'ALL $levelCount LEVELS • NEED ${fullCost - store.coins}',
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    hasCoinsForFull
+                        ? 'ALL $levelCount LEVELS ($fullCost COINS)'
+                        : 'ALL $levelCount LEVELS • NEED ${fullCost - store.coins}',
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900),
+                  ),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor:
@@ -452,6 +478,7 @@ class UnlockTierDialog extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

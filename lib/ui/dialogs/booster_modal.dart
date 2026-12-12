@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../data/shop_catalog.dart';
 import '../../models/game_models.dart';
+import '../../services/purchase_service.dart';
 import '../../services/sound_service.dart';
 import '../../state/game_store.dart';
 import '../../theme/app_theme.dart';
@@ -380,11 +381,24 @@ class _BoosterPurchaseModalState extends State<BoosterPurchaseModal>
     final bundle = ShopCatalog.beginnerBundle;
     return GestureDetector(
       key: const Key('beginner_bundle_promo_card'),
-      onTap: () {
+      onTap: () async {
         SoundService.instance.playButtonTap();
+        final messenger = ScaffoldMessenger.of(context);
+        final nav = Navigator.of(context);
+        final ok = await PurchaseService.instance.buy(bundle);
+        if (!ok) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('Purchase unavailable right now. Please try again later.'),
+            ),
+          );
+          return;
+        }
         store.purchaseShopProduct(bundle);
-        Navigator.of(context).pop(true);
-        ScaffoldMessenger.of(context).showSnackBar(
+        if (context.mounted) {
+          nav.pop(true);
+        }
+        messenger.showSnackBar(
           const SnackBar(
             content: Text('Beginner Bundle unlocked! +300 Coins & +1 All Boosters!'),
             backgroundColor: Color(0xFF2E7D32),

@@ -271,6 +271,17 @@ class SettingsScreen extends StatelessWidget {
                               title: 'Developer',
                               subtitle: kDeveloperCreditText,
                             ),
+                            _settingsRow(
+                              key: const Key('privacy_policy_tile'),
+                              leading: const _Settings3DIcon(kind: _IconKind.privacy),
+                              title: 'Privacy Policy',
+                              subtitle: 'Local data & store compliance',
+                              trailing: const _GlossyBlueChevron(),
+                              onTap: () {
+                                SoundService.instance.playButtonTap();
+                                _showPrivacyPolicyDialog(context);
+                              },
+                            ),
                           ]),
 
                           // Card 4: Debug Unlock & Reset Controls
@@ -343,6 +354,55 @@ class SettingsScreen extends StatelessWidget {
           duration: Duration(seconds: 2),
         ),
       );
+  }
+
+  void _showPrivacyPolicyDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.privacy_tip_rounded, color: Color(0xFF1576ED)),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Privacy Policy',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19),
+              ),
+            ),
+          ],
+        ),
+        content: const SingleChildScrollView(
+          child: Text(
+            'OnScrewNuts (com.allcore.onscrewnuts) is developed by Vishal Chauhan.\n\n'
+            '• Local Storage Only: Your game progress, unlocked levels, coins, stars, and sound '
+            'preferences are stored locally on your device.\n\n'
+            '• Personal Data: We do not collect, sell, or share personal information such as your '
+            'name, email, contacts, or precise location.\n\n'
+            '• Optional Services: If in-app purchases or ads are enabled via Google Play, Google '
+            'handles billing and ad preferences under Google Privacy Policy.\n\n'
+            '• Contact & Full Policy: Allcore Solution\n'
+            'https://allcoresolution.github.io/PrivacyPolicyOnScrewNuts/',
+            style: TextStyle(fontSize: 13.5, height: 1.45, color: Color(0xFF334155)),
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () {
+              SoundService.instance.playButtonTap();
+              Navigator.of(ctx).pop();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1576ED),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: const Text('OK', style: TextStyle(fontWeight: FontWeight.w900)),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildTopHeader(BuildContext context) {
@@ -755,7 +815,7 @@ class _GoldenStarFooterCredit extends StatelessWidget {
   }
 }
 
-enum _IconKind { speaker, vibration, palette, restore, trophy, code, padlock, reset }
+enum _IconKind { speaker, vibration, palette, restore, trophy, code, privacy, padlock, reset }
 
 /// Custom glossy 3D cartoon icons matching each Settings row in the reference screenshot.
 class _Settings3DIcon extends StatelessWidget {
@@ -773,6 +833,8 @@ class _Settings3DIcon extends StatelessWidget {
         return const _GlossyBlueBadgeIcon(icon: Icons.history_rounded);
       case _IconKind.code:
         return const _GlossyBlueBadgeIcon(icon: Icons.code_rounded);
+      case _IconKind.privacy:
+        return const _GlossyBlueBadgeIcon(icon: Icons.verified_user_rounded);
       case _IconKind.palette:
         return const SizedBox(
           width: 38,

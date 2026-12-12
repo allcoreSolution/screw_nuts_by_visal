@@ -308,8 +308,17 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
           const SizedBox(width: 8),
           if (activeTier == null) ...[
             // Reference-style glossy dark Star/Coin balance pill with green '+' Shop button
-            _buildWorkshopCoinPill(scaffoldCtx),
-            const Spacer(),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: _buildWorkshopCoinPill(scaffoldCtx),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
             _metallicCircleButton(
               key: const Key('levels_unlock_action_btn'),
               icon: Icons.lock_open_rounded,
@@ -593,32 +602,35 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: OutlinedGameText(
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              OutlinedGameText(
                                 '${tier.label} TIER',
                                 fontSize: 14.5,
                                 strokeWidth: 2.8,
                               ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.25),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                'LV ${tier.startLevel}-${tier.endLevel}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w800,
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.25),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  'LV ${tier.startLevel}-${tier.endLevel}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -1142,13 +1154,15 @@ class _WorkshopTierPillCardState extends State<_WorkshopTierPillCard> {
                         const SizedBox(height: 5),
                         Padding(
                           padding: const EdgeInsets.only(left: 4),
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
                                   widget.tier.rangeLabel,
                                   maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w900,
@@ -1162,37 +1176,37 @@ class _WorkshopTierPillCardState extends State<_WorkshopTierPillCard> {
                                     ],
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              const Icon(
-                                Icons.star_rounded,
-                                size: 18,
-                                color: Color(0xFFFFDE3B),
-                                shadows: [
-                                  Shadow(
-                                    color: Color(0xCC6B3100),
-                                    offset: Offset(0, 1.4),
-                                    blurRadius: 1,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                '${widget.cleared} / ${widget.total}',
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
+                                const SizedBox(width: 10),
+                                const Icon(
+                                  Icons.star_rounded,
+                                  size: 18,
+                                  color: Color(0xFFFFDE3B),
                                   shadows: [
                                     Shadow(
-                                      color: Color(0xBB000000),
-                                      offset: Offset(0, 1.2),
+                                      color: Color(0xCC6B3100),
+                                      offset: Offset(0, 1.4),
                                       blurRadius: 1,
                                     ),
                                   ],
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 3),
+                                Text(
+                                  '${widget.cleared} / ${widget.total}',
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.white,
+                                    shadows: [
+                                      Shadow(
+                                        color: Color(0xBB000000),
+                                        offset: Offset(0, 1.2),
+                                        blurRadius: 1,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],

@@ -174,100 +174,112 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                       ),
                       const SizedBox(height: 6),
                       // 3D Layered Title Text
-                      Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Transform.translate(
-                            offset: const Offset(0, 3.5),
-                            child: OutlinedGameText(
-                              'ONSCREWNUTS',
-                              fontSize: 33,
-                              fillColor: const Color(0xFF2B231E),
-                              strokeColor: const Color(0xFF2B231E),
-                              strokeWidth: 5.5,
-                            ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Transform.translate(
+                                offset: const Offset(0, 3.5),
+                                child: OutlinedGameText(
+                                  'ONSCREWNUTS',
+                                  fontSize: 33,
+                                  fillColor: const Color(0xFF2B231E),
+                                  strokeColor: const Color(0xFF2B231E),
+                                  strokeWidth: 5.5,
+                                ),
+                              ),
+                              const OutlinedGameText(
+                                'ONSCREWNUTS',
+                                fontSize: 33,
+                                strokeWidth: 5.0,
+                              ),
+                            ],
                           ),
-                          const OutlinedGameText(
-                            'ONSCREWNUTS',
-                            fontSize: 33,
-                            strokeWidth: 5.0,
-                          ),
-                        ],
+                        ),
                       ),
                       const SizedBox(height: 10),
                       // 3D Raised Tier & Star Progress Pill Card
-                      Container(
-                        key: const Key('home_3d_progress_pill'),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFFFFFFF), Color(0xFFEBEFF5)],
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Container(
+                            key: const Key('home_3d_progress_pill'),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFFFFFFF), Color(0xFFEBEFF5)],
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                              ),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(color: AppTheme.outlineDark, width: 2.2),
+                              boxShadow: [
+                                const BoxShadow(
+                                  color: Color(0xFF9AA4B2),
+                                  offset: Offset(0, 3.5),
+                                  blurRadius: 0,
+                                ),
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.14),
+                                  offset: const Offset(0, 5),
+                                  blurRadius: 8,
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                TierGemIcon(tier: currentTier, size: 22),
+                                const SizedBox(width: 6),
+                                Text(
+                                  currentTier.displayTitle,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppTheme.outlineDark,
+                                  ),
+                                ),
+                                Container(
+                                  width: 1.5,
+                                  height: 14,
+                                  margin: const EdgeInsets.symmetric(horizontal: 9),
+                                  color: const Color(0xFFCBD5E1),
+                                ),
+                                Text(
+                                  '${store.levelsWon} cleared',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF4B5563),
+                                  ),
+                                ),
+                                Container(
+                                  width: 1.5,
+                                  height: 14,
+                                  margin: const EdgeInsets.symmetric(horizontal: 9),
+                                  color: const Color(0xFFCBD5E1),
+                                ),
+                                const Icon(
+                                  Icons.star_rounded,
+                                  size: 17,
+                                  color: Color(0xFFF5B400),
+                                ),
+                                const SizedBox(width: 2),
+                                Text(
+                                  '${store.totalCampaignStars}',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFFD97706),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: AppTheme.outlineDark, width: 2.2),
-                          boxShadow: [
-                            const BoxShadow(
-                              color: Color(0xFF9AA4B2),
-                              offset: Offset(0, 3.5),
-                              blurRadius: 0,
-                            ),
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.14),
-                              offset: const Offset(0, 5),
-                              blurRadius: 8,
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            TierGemIcon(tier: currentTier, size: 22),
-                            const SizedBox(width: 6),
-                            Text(
-                              currentTier.displayTitle,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w900,
-                                color: AppTheme.outlineDark,
-                              ),
-                            ),
-                            Container(
-                              width: 1.5,
-                              height: 14,
-                              margin: const EdgeInsets.symmetric(horizontal: 9),
-                              color: const Color(0xFFCBD5E1),
-                            ),
-                            Text(
-                              '${store.levelsWon} cleared',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF4B5563),
-                              ),
-                            ),
-                            Container(
-                              width: 1.5,
-                              height: 14,
-                              margin: const EdgeInsets.symmetric(horizontal: 9),
-                              color: const Color(0xFFCBD5E1),
-                            ),
-                            const Icon(
-                              Icons.star_rounded,
-                              size: 17,
-                              color: Color(0xFFF5B400),
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              '${store.totalCampaignStars}',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFFD97706),
-                              ),
-                            ),
-                          ],
                         ),
                       ),
                       const Spacer(flex: 2),

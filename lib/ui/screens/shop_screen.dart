@@ -172,53 +172,73 @@ class ShopScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       // Coin Stack + Amount
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const CoinIcon(size: 46),
-                          const SizedBox(height: 2),
-                          OutlinedGameText(
-                            '${product.coins}',
-                            fontSize: 22,
-                            strokeWidth: 4.0,
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const CoinIcon(size: 46),
+                              const SizedBox(height: 2),
+                              OutlinedGameText(
+                                '${product.coins}',
+                                fontSize: 22,
+                                strokeWidth: 4.0,
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                       // Drill
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const DrillBoosterIcon(size: 44),
-                          OutlinedGameText(
-                            'x${product.drills}',
-                            fontSize: 18,
-                            strokeWidth: 3.5,
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const DrillBoosterIcon(size: 44),
+                              OutlinedGameText(
+                                'x${product.drills}',
+                                fontSize: 18,
+                                strokeWidth: 3.5,
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                       // Hammer
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const HammerBoosterIcon(size: 44),
-                          OutlinedGameText(
-                            'x${product.hammers}',
-                            fontSize: 18,
-                            strokeWidth: 3.5,
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const HammerBoosterIcon(size: 44),
+                              OutlinedGameText(
+                                'x${product.hammers}',
+                                fontSize: 18,
+                                strokeWidth: 3.5,
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                       // Broom
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const BroomBoosterIcon(size: 44),
-                          OutlinedGameText(
-                            'x${product.brooms}',
-                            fontSize: 18,
-                            strokeWidth: 3.5,
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const BroomBoosterIcon(size: 44),
+                              OutlinedGameText(
+                                'x${product.brooms}',
+                                fontSize: 18,
+                                strokeWidth: 3.5,
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
@@ -232,13 +252,18 @@ class ShopScreen extends StatelessWidget {
                       Expanded(
                         child: Align(
                           alignment: Alignment.centerLeft,
-                          child: OutlinedGameText(
-                            product.title,
-                            fontSize: 18,
-                            strokeWidth: 3.5,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedGameText(
+                              product.title,
+                              fontSize: 18,
+                              strokeWidth: 3.5,
+                            ),
                           ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       _buildPriceButton(context, product),
                     ],
                   ),
@@ -295,13 +320,18 @@ class ShopScreen extends StatelessWidget {
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: OutlinedGameText(
-                pack.title,
-                fontSize: 24,
-                strokeWidth: 4.0,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: OutlinedGameText(
+                  pack.title,
+                  fontSize: 24,
+                  strokeWidth: 4.0,
+                ),
               ),
             ),
           ),
+          const SizedBox(width: 8),
           _buildPriceButton(context, pack),
         ],
       ),
@@ -312,8 +342,8 @@ class ShopScreen extends StatelessWidget {
     return GestureDetector(
       onTap: () => _handleBuy(context, product),
       child: Container(
-        constraints: const BoxConstraints(minWidth: 116),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        constraints: const BoxConstraints(minWidth: 96),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [AppTheme.greenButtonTop, AppTheme.greenButtonBottom],
@@ -331,11 +361,14 @@ class ShopScreen extends StatelessWidget {
           ],
         ),
         child: Center(
-          child: OutlinedGameText(
-            product.priceLabel,
-            fontSize: 17,
-            strokeColor: const Color(0xFF1F660D),
-            strokeWidth: 3.2,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: OutlinedGameText(
+              product.priceLabel,
+              fontSize: 17,
+              strokeColor: const Color(0xFF1F660D),
+              strokeWidth: 3.2,
+            ),
           ),
         ),
       ),

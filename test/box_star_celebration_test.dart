@@ -413,6 +413,11 @@ void main() {
       }
       expect(find.byKey(const Key('level_complete_celebration_overlay')), findsNothing);
       expect(find.byType(LevelWinDialog), findsOneWidget);
+      expect(find.byKey(const Key('level_win_card')), findsOneWidget);
+      expect(find.byKey(const Key('win_stars_arch')), findsOneWidget);
+      expect(find.byKey(const Key('win_double_coins_btn')), findsOneWidget);
+      expect(find.byKey(const Key('win_next_level_btn')), findsOneWidget);
+      expect(find.byKey(const Key('win_developer_credit')), findsOneWidget);
       expect(find.text('LEVEL 1 CLEARED!'), findsWidgets);
     });
   });

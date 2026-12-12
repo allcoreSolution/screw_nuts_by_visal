@@ -1650,32 +1650,17 @@ class _GameScreenState extends State<GameScreen>
           border: Border.all(color: const Color(0xFFD5C8AA)),
         ),
         alignment: Alignment.center,
-        child: const Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'AD BANNER SPACE — READY FOR ADMOB',
-              style: TextStyle(
-                fontSize: 9.5,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF9C9282),
-                letterSpacing: 0.7,
-              ),
-            ),
-            SizedBox(height: 1),
-            Text(
-              'OnScrewNuts • $kDeveloperCreditText',
-              key: Key('game_developer_credit'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF5D4A35),
-                letterSpacing: 0.3,
-              ),
-            ),
-          ],
+        child: const Text(
+          'OnScrewNuts • $kDeveloperCreditText',
+          key: Key('game_developer_credit'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF5D4A35),
+            letterSpacing: 0.35,
+          ),
         ),
       ),
     );
